@@ -1,0 +1,5 @@
+setting,stage,classes_learned,AP,AP50,AP_base_classes,AP_this_stage_classes
+dior_5x4,0,airplane+airport+bridge+expressway service area+expressway toll station,0.4246,0.5841,0.42460000000000003,0.42460000000000003
+dior_5x4,1,airplane+airport+bridge+expressway service area+expressway toll station+baseball field+basketball court+golf course+chimney+dam,0.4839,0.6236,0.3174,0.6505
+dior_5x4,2,airplane+airport+bridge+expressway service area+expressway toll station+baseball field+basketball court+golf course+chimney+dam+ground track field+stadium+storage tank+tennis court+windmill,0.4805,0.6294,0.23085999999999998,0.6194
+dior_5x4,3,airplane+airport+bridge+expressway service area+expressway toll station+baseball field+basketball court+golf course+chimney+dam+ground track field+stadium+storage tank+tennis court+windmill+harbor+overpass+ship+train station+vehicle,0.427,0.5713,0.1925,0.41006

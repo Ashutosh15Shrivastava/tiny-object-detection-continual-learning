@@ -1,0 +1,16 @@
+setting,stage,classes_learned,AP,AP50,AP_base_classes,AP_this_stage_classes
+joint,0,airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill,0.2648,0.5656,0.2647625,0.2647625
+c4_4,0,airplane+bridge+storage tank+ship,0.2375,0.4852,0.23745,0.23745
+c4_4,1,airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill,0.1655,0.3581,0.180925,0.15
+c7_1,0,airplane+bridge+storage tank+ship+swimming pool+vehicle+windmill,0.1786,0.3809,0.1786,0.1786
+c7_1,1,airplane+bridge+storage tank+ship+swimming pool+vehicle+windmill+person,0.1503,0.3187,0.16075714285714288,0.077
+c2_2_2_2,0,airplane+bridge,0.0183,0.0478,0.0183,0.0183
+c2_2_2_2,1,airplane+bridge+storage tank+ship,0.2011,0.3925,0.0154,0.3869
+c2_2_2_2,2,airplane+bridge+storage tank+ship+swimming pool+vehicle,0.1874,0.3987,0.02285,0.235
+c2_2_2_2,3,airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill,0.1416,0.3065,0.0151,0.039
+loco4_4,0,airplane+bridge+swimming pool+windmill,0.008,0.0202,0.00795,0.00795
+loco4_4,1,airplane+bridge+swimming pool+windmill+storage tank+ship+vehicle+person,0.1503,0.3246,0.0077,0.292925
+loco2_2_2_2,0,airplane+windmill,0.023,0.0556,0.023,0.023
+loco2_2_2_2,1,airplane+windmill+bridge+storage tank,0.0526,0.1051,0.026250000000000002,0.07905
+loco2_2_2_2,2,airplane+windmill+bridge+storage tank+ship+swimming pool,0.1301,0.2584,0.0039,0.27485
+loco2_2_2_2,3,airplane+windmill+bridge+storage tank+ship+swimming pool+vehicle+person,0.1054,0.2391,0.0012,0.19755

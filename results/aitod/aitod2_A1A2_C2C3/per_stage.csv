@@ -1,0 +1,7 @@
+setting,stage,classes_learned,AP,AP50,AP_base_classes,AP_this_stage_classes
+c4_4,0,airplane+bridge+storage tank+ship,0.2946,0.5907,0.29457500000000003,0.29457500000000003
+c4_4,1,airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill,0.1918,0.4162,0.21045,0.17305
+c2_2_2_2,0,airplane+bridge,0.1202,0.2737,0.12015,0.12015
+c2_2_2_2,1,airplane+bridge+storage tank+ship,0.2488,0.4831,0.09575,0.40185000000000004
+c2_2_2_2,2,airplane+bridge+storage tank+ship+swimming pool+vehicle,0.2232,0.4693,0.0643,0.277
+c2_2_2_2,3,airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill,0.1674,0.3644,0.05275,0.05495

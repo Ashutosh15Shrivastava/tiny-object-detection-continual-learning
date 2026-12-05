@@ -1,0 +1,86 @@
+{
+ "final": [
+  {
+   "setting": "dior_5x4",
+   "paper_equivalent": "STAR-IOD DIOR-IOD 5+5+5+5",
+   "groups": "airplane+airport+bridge+expressway service area+expressway toll station | baseball field+basketball court+golf course+chimney+dam | ground track field+stadium+storage tank+tennis court+windmill | harbor+overpass+ship+train station+vehicle",
+   "AP": 0.4677,
+   "AP50": 0.6294,
+   "AP75": 0.513,
+   "AP_vt": null,
+   "AP_t": null,
+   "AP_s": 0.1424,
+   "AP_m": 0.3731,
+   "AP_l": 0.6424,
+   "AP_old": 0.48898666666666657,
+   "AP_new": 0.40381999999999996,
+   "joint_AP": null,
+   "AbsGap": null,
+   "RelGap_%": null
+  }
+ ],
+ "per_stage": [
+  {
+   "setting": "dior_5x4",
+   "stage": 0,
+   "classes_learned": "airplane+airport+bridge+expressway service area+expressway toll station",
+   "AP": 0.4246,
+   "AP50": 0.5841,
+   "AP_base_classes": 0.42460000000000003,
+   "AP_this_stage_classes": 0.42460000000000003
+  },
+  {
+   "setting": "dior_5x4",
+   "stage": 1,
+   "classes_learned": "airplane+airport+bridge+expressway service area+expressway toll station+baseball field+basketball court+golf course+chimney+dam",
+   "AP": 0.5134,
+   "AP50": 0.6593,
+   "AP_base_classes": 0.37774,
+   "AP_this_stage_classes": 0.64904
+  },
+  {
+   "setting": "dior_5x4",
+   "stage": 2,
+   "classes_learned": "airplane+airport+bridge+expressway service area+expressway toll station+baseball field+basketball court+golf course+chimney+dam+ground track field+stadium+storage tank+tennis court+windmill",
+   "AP": 0.517,
+   "AP50": 0.6793,
+   "AP_base_classes": 0.33442,
+   "AP_this_stage_classes": 0.61292
+  },
+  {
+   "setting": "dior_5x4",
+   "stage": 3,
+   "classes_learned": "airplane+airport+bridge+expressway service area+expressway toll station+baseball field+basketball court+golf course+chimney+dam+ground track field+stadium+storage tank+tennis court+windmill+harbor+overpass+ship+train station+vehicle",
+   "AP": 0.4677,
+   "AP50": 0.6294,
+   "AP_base_classes": 0.31660000000000005,
+   "AP_this_stage_classes": 0.40381999999999996
+  }
+ ],
+ "per_class": [
+  {
+   "setting": "dior_5x4",
+   "airplane": 0.5744,
+   "airport": 0.3417,
+   "baseball field": 0.6194,
+   "basketball court": 0.7681,
+   "bridge": 0.0975,
+   "chimney": 0.6697,
+   "dam": 0.1419,
+   "expressway service area": 0.2862,
+   "expressway toll station": 0.2832,
+   "golf course": 0.6126,
+   "ground track field": 0.6556,
+   "harbor": 0.5105,
+   "overpass": 0.3471,
+   "ship": 0.5326,
+   "stadium": 0.6227,
+   "storage tank": 0.5113,
+   "tennis court": 0.778,
+   "train station": 0.2979,
+   "vehicle": 0.331,
+   "windmill": 0.3725
+  }
+ ],
+ "loco": []
+}

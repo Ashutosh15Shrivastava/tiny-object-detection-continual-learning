@@ -1,0 +1,28 @@
+# Pinned versions for the BTPYOLOAITOD environment (same pins as BTP8NOVENV of v1) (YOLO-IOD / YOLO-World stack).
+# Used with "pip install -c constraints.txt" so that no dependency can pull in
+# an incompatible version (the earlier failed attempt got albumentations 1.4,
+# which breaks the mmdet Albu transform -> "Key img_path is not in available keys").
+torch==2.0.1+cu118
+torchvision==0.15.2+cu118
+triton==2.0.0
+numpy==1.26.4
+mmengine==0.10.3
+mmcv==2.0.0
+mmdet==3.0.0
+transformers==4.36.2
+tokenizers==0.15.2
+huggingface-hub==0.23.5
+safetensors==0.4.5
+timm==0.6.13
+albumentations==1.3.1
+qudida==0.0.4
+scikit-image==0.22.0
+scikit-learn==1.3.2
+scipy==1.11.4
+opencv-python==4.9.0.80
+opencv-python-headless==4.9.0.80
+pycocotools==2.0.7
+yapf==0.40.1
+matplotlib==3.8.4
+shapely==2.0.6
+pillow==10.4.0

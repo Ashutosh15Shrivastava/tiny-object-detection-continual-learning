@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BTP — models vs ground truth</title>
+<style>
+:root{--bg:#0b0f17;--panel:#121826;--panel2:#182033;--line:#26304a;--text:#e8ecf5;--mute:#8d97ad;--dim:#5d6780;--accent:#2fd39a;
+  --good:#3fe08f;--bad:#ff4d4d;--miss:#ffc233;--mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace;--sans:"Inter","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14.5px}
+button,select,input{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:16px;padding:9px 16px;border-bottom:1px solid var(--line)}
+header b{font-size:16.5px} header .sub{color:var(--mute);font-size:12.5px}
+header a{color:var(--accent);font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:5px 10px}
+#status{margin-left:auto;font-size:12.5px;color:var(--mute);font-family:var(--mono)} #status.busy{color:var(--miss)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line)}
+.lbl{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;border-right:1px solid var(--line);padding:6px 11px;cursor:pointer;color:var(--mute);font-size:13px}
+.seg button:last-child{border-right:0} .seg button.on{background:var(--panel2);color:var(--text)}
+.preset{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px;color:var(--mute)}
+.preset:hover,.preset.on{color:var(--text);border-color:#3a4769} .preset .k{font-family:var(--mono);font-size:11px;color:var(--accent);margin-right:4px}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+input[type=range]{accent-color:var(--accent);width:140px}
+.wrap{display:grid;grid-template-columns:250px 1fr 1fr 1fr;gap:10px;padding:10px 16px;height:calc(100vh - 112px)}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.list{flex:1;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
+.list button{border:2px solid transparent;border-radius:7px;padding:0;background:#05070c;cursor:pointer;position:relative;aspect-ratio:1}
+.list button img{display:block;width:100%;height:100%;object-fit:cover;border-radius:5px;opacity:.8}
+.list button.on{border-color:var(--accent)} .list button.on img{opacity:1}
+.list button span{position:absolute;left:3px;bottom:3px;font-size:10.5px;background:rgba(0,0,0,.72);padding:0 4px;border-radius:3px;font-family:var(--mono)}
+.pager{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute)}
+.pager button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer}
+.pane{display:flex;flex-direction:column;min-width:0}
+.ph{height:34px;display:flex;align-items:center;font-weight:600;font-size:13.5px;gap:8px}
+.ph select{flex:1;min-width:0}
+.view{position:relative;flex:1;background:#05070c;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:6px}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;cursor:none}
+.busy-ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,7,12,.55)} .busy-ov.on{display:flex}
+.stats{font-size:12.5px;color:var(--mute);margin-top:6px;height:84px;overflow:auto;line-height:1.65}
+.stats b{color:var(--text);font-family:var(--mono)}
+.g{color:var(--good)!important}.r{color:var(--bad)!important}.m{color:var(--miss)!important}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:0 7px;margin:0 3px 3px 0;font-size:12px;background:var(--panel2);cursor:pointer}
+.chip i{width:9px;height:9px;border-radius:2px;display:inline-block} .chip.off{opacity:.35} .chip small{font-family:var(--mono)}
+.legend{display:flex;gap:12px;font-size:12.5px;color:var(--mute)} .legend i{display:inline-block;width:14px;height:0;border-top:2px solid;margin-right:5px;vertical-align:middle}
+.err{color:#ff7b7b}
+</style>
+</head>
+<body>
+<header><div><b>Models vs ground truth</b><div class="sub">Evaluation images (AI-TOD-v2 val, DIOR-IOD test): the real labels next to two models' live detections.</div></div>
+  <a href="/">← any image</a><div id="status">starting…</div></header>
+<div class="bar">
+  <span class="lbl">Dataset</span><div class="seg" id="dsSeg"><button data-ds="aitod">AI-TOD val</button><button data-ds="dior">DIOR-IOD test</button></div>
+  <span id="presets"></span>
+  <span class="lbl" style="margin-left:6px">Score ≥</span><input type="range" id="thr" min="0.05" max="0.9" step="0.05" value="0.3"><span id="thrv" style="font-family:var(--mono)">0.30</span>
+  <span class="lbl" style="margin-left:6px">Colour</span><div class="seg" id="colSeg"><button data-c="match" class="on">correct / wrong</button><button data-c="class">by class</button></div>
+  <label style="font-size:13px;color:var(--mute)"><input type="checkbox" id="lbls"> labels</label>
+  <span class="legend" id="legend"><span><i style="border-color:var(--good)"></i>correct</span><span><i style="border-color:var(--bad)"></i>wrong</span><span><i style="border-color:var(--miss);border-top-style:dashed"></i>missed</span></span>
+</div>
+<div class="wrap">
+  <div class="side">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><select id="cls" style="width:100%;min-width:0"></select><select id="sort" style="width:100%;min-width:0"><option value="random">random</option><option value="most">most objects</option><option value="name">by name</option></select></div>
+    <div class="pager"><button id="prev">‹</button><span id="pinfo"></span><button id="next">›</button><button id="shuffle" title="new random order">⟳</button></div>
+    <div class="list" id="list"></div>
+  </div>
+  <div class="pane"><div class="ph">Ground truth <span id="gtname" style="color:var(--mute);font-weight:400;font-family:var(--mono);font-size:12px"></span></div>
+    <div class="view" id="vw0"><canvas id="cv0"></canvas></div><div class="stats" id="st0"></div></div>
+  <div class="pane"><div class="ph"><select id="selA"></select></div><div class="view" id="vw1"><canvas id="cv1"></canvas><div class="busy-ov" id="bz1">running…</div></div><div class="stats" id="st1"></div></div>
+  <div class="pane"><div class="ph"><select id="selB"></select></div><div class="view" id="vw2"><canvas id="cv2"></canvas><div class="busy-ov" id="bz2">running…</div></div><div class="stats" id="st2"></div></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const PAL = ['#ff5c6c','#ffb020','#ffe45c','#3ddcff','#4f8bff','#c38bff','#ff7ad9','#ffffff','#2fd39a','#ff8c42','#9be15d','#5ee7df','#f78fb3','#a0a8ff','#e1c16e','#7de2fc','#ff6b6b','#b8f2e6','#ffd6a5','#cdb4db'];
+let MODELS = [], DS = 'aitod', CLASSES = [], page = 0, seed = 1, PER = 24;
+let cur = null;               // {f, img, gt:{boxes}}
+let res = {1:null, 2:null};   // model results for the current image
+const cache = {};             // model|ds|file -> result
+let off = new Set(), mouse = null, zoom = 5, colorMode = 'match';
+const col = c => PAL[Math.max(0, CLASSES.indexOf(c)) % PAL.length];
+const PRE = {
+  aitod: [['4+4 forgetting: YOLO-IOD stage 0 → 1','aitod44_yoloiod_s0','aitod44_yoloiod_s1'], ['4+4 YOLO-IOD vs FULL','aitod44_yoloiod_s1','aitod44_full_s1'],
+          ['4+4 FULL vs FULL + C1','aitod44_full_s1','aitod44_fullc1_s1'], ['4+4 FULL vs joint','aitod44_full_s1','aitod_joint'],
+          ['2+2+2+2 YOLO-IOD vs FULL','aitod2222_yoloiod_s3','aitod2222_full_s3'], ['2+2+2+2 FULL stage 0 → 3','aitod2222_full_s0','aitod2222_full_s3'],
+          ['2+2+2+2 FULL vs FULL + C1','aitod2222_full_s3','aitod2222_fullc1_s3']],
+  dior:  [['5+5+5+5 forgetting: YOLO-IOD stage 0 → 3','dior5x4_yoloiod_s0','dior5x4_yoloiod_s3'], ['5+5+5+5 YOLO-IOD vs FULL','dior5x4_yoloiod_s3','dior5x4_full_s3'],
+          ['5+5+5+5 FULL vs joint','dior5x4_full_s3','dior_joint'], ['10+10 forgetting: YOLO-IOD stage 0 → 1','dior1010_yoloiod_s0','dior1010_yoloiod_s1'],
+          ['10+10 YOLO-IOD vs FULL','dior1010_yoloiod_s1','dior1010_full_s1'], ['10+10 FULL vs joint','dior1010_full_s1','dior_joint']]};
+let PRESETS = [];   // presets of the current dataset whose two models are installed
+const thr = () => +$('#thr').value;
+const model = k => MODELS.find(m => m.name === $('#sel' + (k===1?'A':'B')).value);
+
+/* ---- matching: per class, highest score first, IoU >= 0.5 with an unmatched GT box ---- */
+function iou(a,b){ const x1=Math.max(a[0],b[0]), y1=Math.max(a[1],b[1]), x2=Math.min(a[0]+a[2],b[0]+b[2]), y2=Math.min(a[1]+a[3],b[1]+b[3]);
+  const i=Math.max(0,x2-x1)*Math.max(0,y2-y1); return i/(a[2]*a[3]+b[2]*b[3]-i); }
+function match(k){ const r = res[k], m = model(k); if(!r || !r.dets || !cur) return null;
+  const known = new Set(m ? m.classes : []);
+  const gts = cur.gt.boxes.filter(g => !off.has(g[4]));
+  const dets = r.dets.filter(d => d[5] >= thr() && !off.has(d[4]));
+  const used = new Array(gts.length).fill(false), ok = new Array(dets.length).fill(false);
+  dets.map((d,i)=>[d,i]).sort((a,b)=>b[0][5]-a[0][5]).forEach(([d,i])=>{ let best=-1, bi=-1;
+    gts.forEach((g,j)=>{ if(!used[j] && g[4]===d[4]){ const v = iou(d,g); if(v>best){best=v; bi=j;} } });
+    if(best >= 0.5){ used[bi] = true; ok[i] = true; } });
+  const missed = gts.filter((g,j)=>!used[j] && known.has(g[4]));
+  const unknown = gts.filter(g=>!known.has(g[4])).length;
+  return {dets, ok, missed, unknown, tp: ok.filter(Boolean).length, nGtKnown: gts.length - unknown}; }
+
+/* ---- viewers with one shared magnifier ---- */
+function viewer(k){ const cv = $('#cv'+k), wrap = $('#vw'+k), ctx = cv.getContext('2d'); const v = {s:1, ox:0, oy:0};
+  v.draw = () => { const r = wrap.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    if(cv.width !== Math.round(r.width*dpr) || cv.height !== Math.round(r.height*dpr)){ cv.width = r.width*dpr; cv.height = r.height*dpr; }
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle='#05070c'; ctx.fillRect(0,0,r.width,r.height);
+    if(!cur || !cur.img){ ctx.fillStyle='#5d6780'; ctx.font='14px Segoe UI'; ctx.textAlign='center'; ctx.fillText(k===0?'pick an image on the left':'', r.width/2, r.height/2); return; }
+    const img = cur.img, iw = img.naturalWidth, ih = img.naturalHeight; v.s = Math.min(r.width/iw, r.height/ih); v.ox=(r.width-iw*v.s)/2; v.oy=(r.height-ih*v.s)/2;
+    const M = k ? match(k) : null;
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(img, v.ox, v.oy, iw*v.s, ih*v.s); boxes(ctx, k, M, v.s, v.ox, v.oy, false);
+    if(mouse){ const [cx,cy] = mouse; if(cx<0||cy<0||cx>iw||cy>ih) return; const mx=v.ox+cx*v.s, my=v.oy+cy*v.s;
+      const R = Math.min(150, Math.min(r.width,r.height)*0.3), s2 = v.s*zoom, ox2 = mx-cx*s2, oy2 = my-cy*s2;
+      ctx.save(); ctx.beginPath(); ctx.arc(mx,my,R,0,7); ctx.clip(); ctx.fillStyle='#000'; ctx.fillRect(mx-R,my-R,2*R,2*R);
+      ctx.imageSmoothingEnabled=false; ctx.drawImage(img, ox2, oy2, iw*s2, ih*s2); boxes(ctx, k, M, s2, ox2, oy2, true); ctx.restore();
+      ctx.beginPath(); ctx.arc(mx,my,R,0,7); ctx.lineWidth=2.5; ctx.strokeStyle='#fff'; ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.font='11px Segoe UI'; ctx.textAlign='center'; ctx.fillText('×'+zoom, mx, my-R+14); } };
+  cv.addEventListener('mousemove', e=>{ const r = cv.getBoundingClientRect(); mouse = [(e.clientX-r.left-v.ox)/v.s, (e.clientY-r.top-v.oy)/v.s]; drawAll(false); });
+  cv.addEventListener('mouseleave', ()=>{ mouse=null; drawAll(false); });
+  cv.addEventListener('wheel', e=>{ zoom = Math.max(2, Math.min(12, zoom + (e.deltaY<0?1:-1))); drawAll(false); e.preventDefault(); }, {passive:false});
+  return v; }
+function rect(ctx, b, s, ox, oy, c, lw, dash){ ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.setLineDash(dash||[]); ctx.strokeRect(ox+b[0]*s, oy+b[1]*s, Math.max(b[2]*s,1.5), Math.max(b[3]*s,1.5)); }
+function label(ctx, b, s, ox, oy, t, c){ ctx.setLineDash([]); ctx.font='bold 11px Consolas, monospace'; const x=ox+b[0]*s, y=oy+b[1]*s-3;
+  ctx.fillStyle='rgba(0,0,0,.72)'; ctx.fillRect(x-1,y-11,ctx.measureText(t).width+4,13); ctx.fillStyle=c; ctx.fillText(t,x+1,y); }
+function boxes(ctx, k, M, s, ox, oy, inL){ const lw = inL ? 2.2 : 1.5, showL = inL || $('#lbls').checked;
+  if(k===0){ for(const g of cur.gt.boxes) if(!off.has(g[4])){ rect(ctx,g,s,ox,oy,col(g[4]),lw); if(showL) label(ctx,g,s,ox,oy,g[4],col(g[4])); } return; }
+  if(!M) return;
+  if(colorMode==='match') for(const g of M.missed) rect(ctx,g,s,ox,oy,'#ffc233',lw,[4,3]);
+  M.dets.forEach((d,i)=>{ const c = colorMode==='match' ? (M.ok[i]?'#3fe08f':'#ff4d4d') : col(d[4]); rect(ctx,d,s,ox,oy,c,lw);
+    if(showL) label(ctx,d,s,ox,oy,d[4]+' '+d[5].toFixed(2),c); }); }
+const V = [viewer(0), viewer(1), viewer(2)];
+function drawAll(withStats=true){ V.forEach(v=>v.draw()); if(withStats){ statsGT(); statsM(1); statsM(2); } }
+
+/* ---- stats ---- */
+function chips(counts, names){ return names.filter(c=>counts[c]).map(c=>`<span class="chip ${off.has(c)?'off':''}" data-c="${c}"><i style="background:${col(c)}"></i>${c} <small>${counts[c]}</small></span>`).join(''); }
+function bindChips(el){ el.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{ const c=ch.dataset.c; off.has(c)?off.delete(c):off.add(c); drawAll(); }); }
+function statsGT(){ const el = $('#st0'); if(!cur){ el.innerHTML=''; return; } const cnt = {};
+  cur.gt.boxes.forEach(g=>cnt[g[4]]=(cnt[g[4]]||0)+1); const n = cur.gt.boxes.filter(g=>!off.has(g[4])).length;
+  el.innerHTML = `<b>${n}</b> real objects (human labels)<br>` + chips(cnt, CLASSES); bindChips(el); }
+function statsM(k){ const el = $('#st'+k), r = res[k]; if(!cur || !r){ el.innerHTML=''; return; }
+  if(r.error){ el.innerHTML = `<span class="err">${r.error}</span>`; return; }
+  const M = match(k); if(!M) return; const n = M.dets.length, fp = n - M.tp;
+  el.innerHTML = `<b>${n}</b> detections · <b class="g">${M.tp}</b> correct · <b class="r">${fp}</b> wrong · <b class="m">${M.missed.length}</b> missed` +
+    `<br>precision <b>${n?Math.round(100*M.tp/n):0}%</b> · recall <b>${M.nGtKnown?Math.round(100*M.tp/M.nGtKnown):0}%</b> · ${r.ms} ms on ${r.device==='cpu'?'CPU':'GPU'}` +
+    (M.unknown ? `<br><span style="color:var(--dim)">${M.unknown} real objects are of classes this model has not learned yet (not counted)</span>` : ''); }
+
+/* ---- data ---- */
+async function loadList(){ const cls = $('#cls').value, sort = $('#sort').value;
+  const r = await (await fetch(`/api/gt/list?ds=${DS}&cls=${encodeURIComponent(cls)}&sort=${sort}&seed=${seed}&offset=${page*PER}&limit=${PER}`)).json();
+  if(r.error){ $('#list').innerHTML = `<span class="err">${r.error}</span>`; return; }
+  if(!CLASSES.length || CLASSES[0] !== r.classes[0]){ CLASSES = r.classes;
+    $('#cls').innerHTML = '<option value="">all classes</option>' + CLASSES.map(c=>`<option>${c}</option>`).join(''); $('#cls').value = cls; }
+  const pages = Math.max(1, Math.ceil(r.total/PER)); $('#pinfo').textContent = `${page+1} / ${pages} · ${r.total} images`;
+  $('#list').innerHTML = r.items.map(it=>`<button data-f="${it.f}" title="${it.f}: ${Object.entries(it.counts).map(([c,n])=>n+' '+c).join(', ')}" class="${cur&&cur.f===it.f?'on':''}"><img loading="lazy" src="/api/gt/img?ds=${DS}&f=${encodeURIComponent(it.f)}"><span>${cls?(it.counts[cls]||0)+' '+cls:it.n+' obj'}</span></button>`).join('');
+  document.querySelectorAll('#list button').forEach(b=>b.onclick=()=>openImage(b.dataset.f)); }
+async function openImage(f){ document.querySelectorAll('#list button').forEach(b=>b.classList.toggle('on', b.dataset.f===f));
+  const gt = await (await fetch(`/api/gt/ann?ds=${DS}&f=${encodeURIComponent(f)}`)).json();
+  const img = new Image(); img.onload = ()=>{ cur = {f, img, gt}; $('#gtname').textContent = f; res = {1:null, 2:null}; drawAll(); runBoth(); };
+  img.src = `/api/gt/img?ds=${DS}&f=${encodeURIComponent(f)}`; }
+async function run(k){ if(!cur) return; const name = $('#sel'+(k===1?'A':'B')).value, key = name+'|'+DS+'|'+cur.f, f = cur.f;
+  if(cache[key]){ res[k] = cache[key]; drawAll(); return; }
+  $('#bz'+k).classList.add('on'); res[k] = null; drawAll();
+  try { const r = await (await fetch('/api/detect', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:name, ds:DS, file:f})})).json();
+    if(!r.error) cache[key] = r; if(cur && cur.f===f && $('#sel'+(k===1?'A':'B')).value===name) res[k] = r; }
+  catch(e){ res[k] = {error:String(e)}; }
+  $('#bz'+k).classList.remove('on'); drawAll(); }
+async function runBoth(){ await run(1); await run(2); }
+
+/* ---- controls ---- */
+function setDS(ds){ DS = ds; page = 0; cur = null; res = {1:null,2:null}; CLASSES = []; off.clear();
+  document.querySelectorAll('#dsSeg button').forEach(b=>b.classList.toggle('on', b.dataset.ds===ds));
+  const ms = MODELS.filter(m=>m.dataset===ds);
+  for(const s of ['A','B']) $('#sel'+s).innerHTML = ms.map(m=>`<option value="${m.name}">${m.label||m.name}</option>`).join('');
+  PRESETS = PRE[ds].filter(p=>MODELS.some(m=>m.name===p[1]) && MODELS.some(m=>m.name===p[2]));
+  $('#presets').innerHTML = PRESETS.map((p,i)=>`<button class="preset" data-i="${i}"><span class="k">${i+1}</span>${p[0]}</button>`).join(' ');
+  document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>preset(+b.dataset.i));
+  preset(1, true); loadList(); drawAll(); }
+function preset(i, quiet){ const p = PRESETS[i]; if(!p) return; $('#selA').value = p[1]; $('#selB').value = p[2];
+  document.querySelectorAll('.preset').forEach((b,j)=>b.classList.toggle('on', j===i)); if(!quiet) runBoth(); }
+document.querySelectorAll('#dsSeg button').forEach(b=>b.onclick=()=>setDS(b.dataset.ds));
+document.querySelectorAll('#colSeg button').forEach(b=>b.onclick=()=>{ colorMode=b.dataset.c; document.querySelectorAll('#colSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  $('#legend').style.visibility = colorMode==='match'?'visible':'hidden'; drawAll(); });
+$('#selA').onchange = ()=>{ document.querySelectorAll('.preset').forEach(b=>b.classList.remove('on')); run(1); };
+$('#selB').onchange = ()=>{ document.querySelectorAll('.preset').forEach(b=>b.classList.remove('on')); run(2); };
+$('#thr').oninput = ()=>{ $('#thrv').textContent = (+$('#thr').value).toFixed(2); drawAll(); };
+$('#lbls').onchange = ()=>drawAll(false);
+$('#cls').onchange = ()=>{ page = 0; loadList(); }; $('#sort').onchange = ()=>{ page = 0; loadList(); };
+$('#prev').onclick = ()=>{ if(page>0){ page--; loadList(); } }; $('#next').onclick = ()=>{ page++; loadList(); };
+$('#shuffle').onclick = ()=>{ seed++; $('#sort').value='random'; page=0; loadList(); };
+document.addEventListener('keydown', e=>{ if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT') return;
+  if(/^[1-9]$/.test(e.key)) preset(+e.key-1);
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ const bs=[...document.querySelectorAll('#list button')]; if(!bs.length) return;
+    const i = bs.findIndex(b=>b.classList.contains('on')); const j = Math.max(0, Math.min(bs.length-1, i + (e.key==='ArrowRight'?1:-1))); bs[j].click(); e.preventDefault(); } });
+async function poll(){ try { const s = await (await fetch('/api/status')).json(); const el = $('#status'); el.className = s.loading?'busy':'';
+    el.textContent = s.error ? 'error: '+s.error : s.loading ? `loading ${s.loading}…` : `ready · ${s.device==='cpu'?'CPU':'GPU'}`; } catch(e){ $('#status').textContent='server not reachable'; }
+  setTimeout(poll, 1500); }
+new ResizeObserver(()=>drawAll(false)).observe($('#vw0'));
+(async()=>{ MODELS = await (await fetch('/api/models')).json(); setDS('aitod'); poll(); })();
+</script>
+</body>
+</html>

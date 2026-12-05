@@ -1,0 +1,25 @@
+# model checkpoints and big archives live on Hugging Face, not in git
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.tar
+demo/live/live_pack/
+demo/live/data/
+code/weights/
+code/outputs/
+code/logs/
+
+# Python / editors / OS
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.vscode/
+.idea/
+venv/
+.venv/
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*
+_to_delete/

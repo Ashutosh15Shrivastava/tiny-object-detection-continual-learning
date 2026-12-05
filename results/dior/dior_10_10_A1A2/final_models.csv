@@ -1,0 +1,2 @@
+setting,paper_equivalent,groups,AP,AP50,AP75,AP_vt,AP_t,AP_s,AP_m,AP_l,AP_old,AP_new,joint_AP,AbsGap,RelGap_%
+dior_10_10,STAR-IOD DIOR-IOD 10+10,airplane+airport+bridge+expressway service area+expressway toll station+harbor+overpass+ship+train station+vehicle | baseball field+basketball court+chimney+dam+golf course+ground track field+stadium+storage tank+tennis court+windmill,0.4961,0.6652,0.5449,,,0.1614,0.4149,0.6641,0.34769,0.64459,0.6153,0.11919999999999997,19.37266374126442

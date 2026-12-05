@@ -1,0 +1,7 @@
+setting,paper_equivalent,groups,AP,AP50,AP75,AP_vt,AP_t,AP_s,AP_m,AP_old,AP_new,joint_AP,AbsGap,RelGap_%
+joint,joint training (upper bound),airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill,0.2648,0.5656,0.2028,0.0757,0.2415,0.3722,0.5127,,,,,
+c4_4,40+40,airplane+bridge+storage tank+ship | swimming pool+vehicle+person+windmill,0.1655,0.3581,0.1291,0.0289,0.1422,0.2759,0.4064,0.180925,0.15,0.2648,0.09929999999999997,37.49999999999999
+c7_1,70+10,airplane+bridge+storage tank+ship+swimming pool+vehicle+windmill | person,0.1503,0.3187,0.1153,0.0266,0.1277,0.2526,0.4024,0.16075714285714288,0.077,0.2648,0.11449999999999999,43.240181268882175
+c2_2_2_2,20-20,airplane+bridge | storage tank+ship | swimming pool+vehicle | person+windmill,0.1416,0.3065,0.1094,0.0266,0.1329,0.2284,0.3662,0.17579999999999998,0.039,0.2648,0.12319999999999998,46.52567975830815
+loco4_4,LoCo 40+40,airplane+bridge+swimming pool+windmill | storage tank+ship+vehicle+person,0.1503,0.3246,0.1161,0.0489,0.1553,0.2333,0.3603,0.0077,0.292925,0.2648,0.11449999999999999,43.240181268882175
+loco2_2_2_2,LoCo 20-20,airplane+windmill | bridge+storage tank | ship+swimming pool | vehicle+person,0.1054,0.2391,0.0741,0.0205,0.0955,0.1955,0.2934,0.07471666666666667,0.19755,0.2648,0.1594,60.196374622356494

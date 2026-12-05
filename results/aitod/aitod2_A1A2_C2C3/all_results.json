@@ -1,0 +1,121 @@
+{
+ "final": [
+  {
+   "setting": "c4_4",
+   "paper_equivalent": "40+40",
+   "groups": "airplane+bridge+storage tank+ship | swimming pool+vehicle+person+windmill",
+   "AP": 0.1918,
+   "AP50": 0.4162,
+   "AP75": 0.1476,
+   "AP_vt": 0.0381,
+   "AP_t": 0.1653,
+   "AP_s": 0.3025,
+   "AP_m": 0.4485,
+   "AP_l": null,
+   "AP_old": 0.21045,
+   "AP_new": 0.17305,
+   "joint_AP": null,
+   "AbsGap": null,
+   "RelGap_%": null
+  },
+  {
+   "setting": "c2_2_2_2",
+   "paper_equivalent": "20-20",
+   "groups": "airplane+bridge | storage tank+ship | swimming pool+vehicle | person+windmill",
+   "AP": 0.1674,
+   "AP50": 0.3644,
+   "AP75": 0.128,
+   "AP_vt": 0.0322,
+   "AP_t": 0.151,
+   "AP_s": 0.2614,
+   "AP_m": 0.4228,
+   "AP_l": null,
+   "AP_old": 0.2049,
+   "AP_new": 0.05495,
+   "joint_AP": null,
+   "AbsGap": null,
+   "RelGap_%": null
+  }
+ ],
+ "per_stage": [
+  {
+   "setting": "c4_4",
+   "stage": 0,
+   "classes_learned": "airplane+bridge+storage tank+ship",
+   "AP": 0.2946,
+   "AP50": 0.5907,
+   "AP_base_classes": 0.29457500000000003,
+   "AP_this_stage_classes": 0.29457500000000003
+  },
+  {
+   "setting": "c4_4",
+   "stage": 1,
+   "classes_learned": "airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill",
+   "AP": 0.1918,
+   "AP50": 0.4162,
+   "AP_base_classes": 0.21045,
+   "AP_this_stage_classes": 0.17305
+  },
+  {
+   "setting": "c2_2_2_2",
+   "stage": 0,
+   "classes_learned": "airplane+bridge",
+   "AP": 0.1202,
+   "AP50": 0.2737,
+   "AP_base_classes": 0.12015,
+   "AP_this_stage_classes": 0.12015
+  },
+  {
+   "setting": "c2_2_2_2",
+   "stage": 1,
+   "classes_learned": "airplane+bridge+storage tank+ship",
+   "AP": 0.2488,
+   "AP50": 0.4831,
+   "AP_base_classes": 0.09575,
+   "AP_this_stage_classes": 0.40185000000000004
+  },
+  {
+   "setting": "c2_2_2_2",
+   "stage": 2,
+   "classes_learned": "airplane+bridge+storage tank+ship+swimming pool+vehicle",
+   "AP": 0.2232,
+   "AP50": 0.4693,
+   "AP_base_classes": 0.0643,
+   "AP_this_stage_classes": 0.277
+  },
+  {
+   "setting": "c2_2_2_2",
+   "stage": 3,
+   "classes_learned": "airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill",
+   "AP": 0.1674,
+   "AP50": 0.3644,
+   "AP_base_classes": 0.05275,
+   "AP_this_stage_classes": 0.05495
+  }
+ ],
+ "per_class": [
+  {
+   "setting": "c4_4",
+   "airplane": 0.1993,
+   "bridge": 0.0217,
+   "storage tank": 0.3356,
+   "ship": 0.2852,
+   "swimming pool": 0.2629,
+   "vehicle": 0.3072,
+   "person": 0.1041,
+   "windmill": 0.018
+  },
+  {
+   "setting": "c2_2_2_2",
+   "airplane": 0.1007,
+   "bridge": 0.0048,
+   "storage tank": 0.3779,
+   "ship": 0.2556,
+   "swimming pool": 0.201,
+   "vehicle": 0.2894,
+   "person": 0.0906,
+   "windmill": 0.0193
+  }
+ ],
+ "loco": []
+}

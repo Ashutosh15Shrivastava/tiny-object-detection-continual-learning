@@ -1,0 +1,76 @@
+{
+ "aitod": {
+  "panels": {
+   "gt": "aitod_02029_gt.jpg",
+   "yoloiod": "aitod_02029_yoloiod.jpg",
+   "full": "aitod_02029_full.jpg"
+  },
+  "gt_n": 126,
+  "gt_caption": [
+   [
+    [
+     "98 ships",
+     {
+      "bold": true,
+      "color": "1B2430"
+     }
+    ],
+    [
+     " (old class) · 28 vehicles (new)",
+     {}
+    ]
+   ]
+  ],
+  "stats": {
+   "yoloiod": {
+    "ok": 79,
+    "wrong": 19,
+    "missed": 47
+   },
+   "full": {
+    "ok": 96,
+    "wrong": 20,
+    "missed": 30
+   }
+  },
+  "subtitle": "Validation image, 4+4 after stage 1, score ≥ 0.3: green correct · red wrong · dashed amber missed",
+  "note": "KEY MESSAGE\nOn this marina image the old class \"ship\" survives much better with FULL: it misses 8 of the 98 ships, YOLO-IOD misses 28.\n\nEXPLANATION\nThe image (02029) is from the AI-TOD-v2 validation set, which no model was trained on. In the 4+4 setting, ship is learned in stage 0; in stage 1 the model learns swimming pool, vehicle, person and windmill, and no ship labels are available any more. Both models shown are the final models after stage 1.\n\nLeft: the real labels, 98 ships and 28 vehicles. Middle and right: the detections of YOLO-IOD as released (our run) and of FULL, with score of at least 0.3. A detection is green (correct) if it has the same class as a real box and overlaps it with IoU of at least 0.5; otherwise red (wrong). Real objects that no detection matched are drawn as dashed amber boxes (missed).\n\nYOLO-IOD: 98 detections, 79 correct, 19 wrong, 47 missed (28 ships, 19 vehicles).\nFULL: 116 detections, 96 correct, 20 wrong, 30 missed (8 ships, 22 vehicles).\n\nSo the gain is in the old class, as the whole-set numbers say: ship AP over all validation images is 26.1 for YOLO-IOD and 30.1 for FULL. FULL finds more correct objects at every score cut-off from 0.1 to 0.4 on this image.\n\nThese are the real outputs of the trained models, run with the live demo; the image was chosen because it contains many objects of an old class, so other images can show a smaller difference.\n\nTERMS ON THIS SLIDE\n- IoU: intersection over union, the overlap of two boxes divided by their combined area.\n- Score cut-off: detections below this confidence are not drawn.\n\nIF YOU ARE ASKED\nQ: Was this image picked?\nA: Yes, as an example with many old-class objects. The whole-set results are on the previous slides; this slide shows what the difference looks like.\nQ: Why are most vehicles missed by both?\nA: Many vehicles here are only a few pixels long and partly hidden by trees and boats; both models miss most of them (19 and 22 of 28). The difference between the two models is in the ships."
+ },
+ "dior": {
+  "panels": {
+   "gt": "dior_20279_gt.jpg",
+   "yoloiod": "dior_20279_yoloiod.jpg",
+   "full": "dior_20279_full.jpg"
+  },
+  "gt_n": 73,
+  "gt_caption": [
+   [
+    [
+     "52 airplanes",
+     {
+      "bold": true,
+      "color": "1B2430"
+     }
+    ],
+    [
+     " (stage 0) · 12 tanks · 9 others",
+     {}
+    ]
+   ]
+  ],
+  "stats": {
+   "yoloiod": {
+    "ok": 15,
+    "wrong": 0,
+    "missed": 58
+   },
+   "full": {
+    "ok": 42,
+    "wrong": 2,
+    "missed": 31
+   }
+  },
+  "subtitle": "Test image, 5+5+5+5 after stage 3, score ≥ 0.3: green correct · red wrong · dashed amber missed",
+  "note": "KEY MESSAGE\nAirplane is learned in the first of four stages. After three more stages without airplane labels, YOLO-IOD finds only 5 of the 52 airplanes on this image; FULL finds 32. Both find 10 of the 12 storage tanks, so the 15 and 42 correct boxes are 5 + 10 and 32 + 10.\n\nEXPLANATION\nThe image (20279) is from the DIOR-IOD test set. In the 5+5+5+5 setting, airplane belongs to stage 0 (with airport, bridge, expressway service area and expressway toll station). Stages 1 to 3 add fifteen more classes, and airplane labels are never seen again. Both models are the final models after stage 3.\n\nLeft: the real labels, 52 airplanes, 12 storage tanks, 6 vehicles, 2 overpasses and 1 airport. Middle and right: detections with score of at least 0.3; green correct, red wrong, dashed amber missed.\n\nYOLO-IOD: 15 detections, all correct, 58 missed (47 airplanes, 6 vehicles, 2 storage tanks, 2 overpasses, 1 airport).\nFULL: 44 detections, 42 correct, 2 wrong, 31 missed (20 airplanes, 6 vehicles, 2 storage tanks, 2 overpasses, 1 airport).\n\nThe difference is almost entirely airplanes, the oldest class. Storage tanks (a stage-2 class) are found by both.\n\nOver the whole test set airplane AP is 54.0 for YOLO-IOD and 61.9 for FULL. The visual gap at score 0.3 is larger than the AP gap because YOLO-IOD still ranks many airplanes correctly but with low scores; AP counts detections at every score. At a cut-off of 0.1 the counts are 31 (YOLO-IOD) and 57 (FULL) correct.\n\nThese are real outputs of the trained models, run with the live demo; the image was chosen because it contains many objects of a first-stage class.\n\nTERMS ON THIS SLIDE\n- Stage 0: the first stage, whose classes have to survive all later stages.\n\nIF YOU ARE ASKED\nQ: Why does YOLO-IOD have no wrong boxes?\nA: It has become unsure about airplanes: it only keeps the clearest ones above 0.3, so what it shows is correct but most airplanes fall below the cut-off.\nQ: Is FULL's improvement only on this image?\nA: No. The whole-set numbers (airplane 54.0 to 61.9, airport 8.4 to 49.7, expressway service area 0.4 to 40.8) are on the previous slide."
+ }
+}

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BTP — live detection demo</title>
+<style>
+:root{--bg:#0b0f17;--panel:#121826;--panel2:#182033;--line:#26304a;--text:#e8ecf5;--mute:#8d97ad;--dim:#5d6780;--accent:#2fd39a;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace;--sans:"Inter","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px}
+button,select,input{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:18px;padding:10px 18px;border-bottom:1px solid var(--line)}
+header b{font-size:17px}
+header .sub{color:var(--mute);font-size:12.5px}
+#status{margin-left:auto;font-size:13px;color:var(--mute);font-family:var(--mono)}
+#status.busy{color:#ffc233}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--line)}
+.lbl{font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px}
+.preset{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;font-size:13.5px;color:var(--mute)}
+.preset:hover,.preset.on{color:var(--text);border-color:#3a4769}
+.preset .k{font-family:var(--mono);font-size:11px;color:var(--accent);margin-right:5px}
+.wrap{display:grid;grid-template-columns:200px 1fr 1fr;gap:12px;padding:12px 18px;height:calc(100vh - 118px)}
+.side{overflow:auto;display:flex;flex-direction:column;gap:8px}
+.side button.th{border:2px solid transparent;border-radius:8px;padding:0;background:none;cursor:pointer;position:relative}
+.side button.th img{display:block;width:100%;height:110px;object-fit:cover;border-radius:6px;opacity:.75}
+.side button.th.on{border-color:var(--accent)}.side button.th.on img{opacity:1}
+.side button.th span{position:absolute;left:4px;bottom:4px;font-size:10.5px;background:rgba(0,0,0,.7);padding:1px 5px;border-radius:4px}
+.drop{border:2px dashed #3a4769;border-radius:10px;padding:14px 8px;text-align:center;color:var(--mute);font-size:13px;cursor:pointer}
+.drop.hot{border-color:var(--accent);color:var(--text)}
+.pane{display:flex;flex-direction:column;min-width:0}
+.pane select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+.view{position:relative;flex:1;background:#05070c;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:8px}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;cursor:none}
+.busy-ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,7,12,.55);font-size:15px}
+.busy-ov.on{display:flex}
+.stats{font-size:13px;color:var(--mute);margin-top:7px;min-height:42px;line-height:1.6}
+.stats b{color:var(--text);font-family:var(--mono)}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin:0 4px 3px 0;font-size:12.5px;background:var(--panel2);cursor:pointer}
+.chip i{width:9px;height:9px;border-radius:2px;display:inline-block}.chip.off{opacity:.35}
+.chip small{font-family:var(--mono);color:var(--text)}
+input[type=range]{accent-color:var(--accent);width:170px}
+.mono{font-family:var(--mono)}
+.err{color:#ff7b7b}
+</style>
+</head>
+<body>
+<header><div><b>Tiny Object Detection with Continual Learning — live</b><div class="sub">The trained models run on this laptop. Pick or drop an image, choose two models, compare.</div></div>
+  <a href="/gt" style="color:#2fd39a;font-size:13px;text-decoration:none;border:1px solid #26304a;border-radius:8px;padding:5px 10px;margin-left:auto">Models vs ground truth →</a>
+  <div id="status" style="margin-left:14px">starting…</div></header>
+<div class="bar">
+  <span class="lbl">Presets</span><span id="presets"></span>
+  <span class="lbl" style="margin-left:12px">Score ≥</span><input type="range" id="thr" min="0.05" max="0.9" step="0.05" value="0.3"><span class="mono" id="thrv">0.30</span>
+  <label style="font-size:13px;color:var(--mute);margin-left:8px"><input type="checkbox" id="lbls"> labels</label>
+</div>
+<div class="wrap">
+  <div class="side">
+    <label class="drop" id="drop">Drop an image here<br>or click to upload<input type="file" id="file" accept="image/*" hidden></label>
+    <div id="samples" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+  <div class="pane"><select id="selA"></select><div class="view" id="vwA"><canvas id="cvA"></canvas><div class="busy-ov" id="bzA">running…</div></div><div class="stats" id="stA"></div></div>
+  <div class="pane"><select id="selB"></select><div class="view" id="vwB"><canvas id="cvB"></canvas><div class="busy-ov" id="bzB">running…</div></div><div class="stats" id="stB"></div></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const PAL = ['#ff5c6c','#ffb020','#ffe45c','#3ddcff','#4f8bff','#c38bff','#ff7ad9','#ffffff','#2fd39a','#ff8c42','#9be15d','#5ee7df','#f78fb3','#a0a8ff','#e1c16e','#7de2fc','#ff6b6b','#b8f2e6','#ffd6a5','#cdb4db'];
+const colorOf = {}; let ci = 0; const col = c => colorOf[c] || (colorOf[c] = PAL[(ci++) % PAL.length]);
+let MODELS = [], img = null, imgSrc = null, res = {A:null, B:null}, off = new Set(), mouse = null, zoom = 5;
+let PRESETS = [
+  ['Forgetting: YOLO-IOD stage 0 → 1', 'aitod44_yoloiod_s0', 'aitod44_yoloiod_s1', 'aitod'],
+  ['YOLO-IOD vs FULL (AI-TOD)', 'aitod44_yoloiod_s1', 'aitod44_full_s1', 'aitod'],
+  ['FULL vs FULL + C1', 'aitod44_full_s1', 'aitod44_fullc1_s1', 'aitod'],
+  ['FULL vs joint (upper bound)', 'aitod44_full_s1', 'aitod_joint', 'aitod'],
+  ['DIOR forgetting: YOLO-IOD stage 0 → 3', 'dior5x4_yoloiod_s0', 'dior5x4_yoloiod_s3', 'dior'],
+  ['DIOR: YOLO-IOD vs FULL', 'dior5x4_yoloiod_s3', 'dior5x4_full_s3', 'dior'],
+  ['AI-TOD 2+2+2+2: YOLO-IOD vs FULL', 'aitod2222_yoloiod_s3', 'aitod2222_full_s3', 'aitod'],
+  ['DIOR 10+10: YOLO-IOD vs FULL', 'dior1010_yoloiod_s1', 'dior1010_full_s1', 'dior'],
+  ['DIOR: FULL vs joint', 'dior5x4_full_s3', 'dior_joint', 'dior']];
+let PRESETS_ALL = PRESETS;
+
+function viewer(cv, wrap){ const ctx = cv.getContext('2d'); const v = {s:1, ox:0, oy:0};
+  v.draw = side => { const r = wrap.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    if(cv.width !== Math.round(r.width*dpr)){ cv.width = r.width*dpr; cv.height = r.height*dpr; }
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle = '#05070c'; ctx.fillRect(0,0,r.width,r.height);
+    if(!img) { ctx.fillStyle='#5d6780'; ctx.font='15px Segoe UI'; ctx.textAlign='center'; ctx.fillText('pick a sample or drop an image', r.width/2, r.height/2); return; }
+    const iw = img.naturalWidth, ih = img.naturalHeight; v.s = Math.min(r.width/iw, r.height/ih); v.ox = (r.width-iw*v.s)/2; v.oy = (r.height-ih*v.s)/2;
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(img, v.ox, v.oy, iw*v.s, ih*v.s); boxes(ctx, side, v.s, v.ox, v.oy, false);
+    if(mouse){ const [cx, cy] = mouse; const mx = v.ox + cx*v.s, my = v.oy + cy*v.s; if(cx<0||cy<0||cx>iw||cy>ih) return;
+      const R = Math.min(170, Math.min(r.width, r.height)*0.28), s2 = v.s*zoom, ox2 = mx-cx*s2, oy2 = my-cy*s2;
+      ctx.save(); ctx.beginPath(); ctx.arc(mx,my,R,0,7); ctx.clip(); ctx.fillStyle='#000'; ctx.fillRect(mx-R,my-R,2*R,2*R);
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(img, ox2, oy2, iw*s2, ih*s2); boxes(ctx, side, s2, ox2, oy2, true); ctx.restore();
+      ctx.beginPath(); ctx.arc(mx,my,R,0,7); ctx.lineWidth=2.5; ctx.strokeStyle='#fff'; ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.font='11px Segoe UI'; ctx.textAlign='center'; ctx.fillText('×'+zoom, mx, my-R+15); } };
+  const mv = e => { const r = cv.getBoundingClientRect(); mouse = [(e.clientX-r.left-v.ox)/v.s, (e.clientY-r.top-v.oy)/v.s]; drawAll(); };
+  cv.addEventListener('mousemove', mv); cv.addEventListener('mouseleave', ()=>{ mouse=null; drawAll(); });
+  cv.addEventListener('wheel', e=>{ zoom = Math.max(2, Math.min(12, zoom + (e.deltaY<0?1:-1))); drawAll(); e.preventDefault(); }, {passive:false});
+  return v; }
+function boxes(ctx, side, s, ox, oy, inL){ const r = res[side]; if(!r || !r.dets) return; const thr = +$('#thr').value;
+  ctx.font = 'bold 11px Consolas, monospace';
+  for(const d of r.dets){ if(d[5] < thr || off.has(d[4])) continue; ctx.strokeStyle = col(d[4]); ctx.lineWidth = inL?2.2:1.6;
+    ctx.strokeRect(ox+d[0]*s, oy+d[1]*s, Math.max(d[2]*s,1.5), Math.max(d[3]*s,1.5));
+    if(inL || $('#lbls').checked){ const t = d[4]+' '+d[5].toFixed(2), x = ox+d[0]*s, y = oy+d[1]*s-3;
+      ctx.fillStyle='rgba(0,0,0,.7)'; ctx.fillRect(x-1,y-11,ctx.measureText(t).width+4,13); ctx.fillStyle=col(d[4]); ctx.fillText(t,x+1,y); } } }
+const VA = viewer($('#cvA'), $('#vwA')), VB = viewer($('#cvB'), $('#vwB'));
+function drawAll(){ VA.draw('A'); VB.draw('B'); stats('A'); stats('B'); }
+function stats(side){ const r = res[side], el = $('#st'+side); if(!r){ el.innerHTML=''; return; }
+  if(r.error){ el.innerHTML = `<span class="err">${r.error}</span>`; return; }
+  const thr = +$('#thr').value, m = MODELS.find(x=>x.name===$('#sel'+side).value); const cnt = {}; let n = 0;
+  for(const d of r.dets) if(d[5] >= thr){ cnt[d[4]] = (cnt[d[4]]||0)+1; if(!off.has(d[4])) n++; }
+  el.innerHTML = `<b>${n}</b> detections · <b>${r.ms}</b> ms on ${r.device==='cpu'?'CPU':'GPU'}<br>` +
+    (m ? m.classes : Object.keys(cnt)).map(c=>`<span class="chip ${off.has(c)?'off':''}" data-c="${c}"><i style="background:${col(c)}"></i>${c} <small>${cnt[c]||0}</small></span>`).join('');
+  el.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{ const c = ch.dataset.c; off.has(c)?off.delete(c):off.add(c); drawAll(); }); }
+async function run(side){ if(!imgSrc) return; const model = $('#sel'+side).value; $('#bz'+side).classList.add('on'); res[side] = null; drawAll();
+  try { const body = imgSrc.sample ? {model, sample:imgSrc.sample} : {model, image:imgSrc.data};
+    const r = await fetch('/api/detect', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    res[side] = await r.json(); } catch(e){ res[side] = {error:String(e)}; }
+  $('#bz'+side).classList.remove('on'); drawAll(); }
+async function runBoth(){ await run('A'); await run('B'); }
+function setImage(src, ref){ imgSrc = ref; const im = new Image(); im.onload = ()=>{ img = im; res = {A:null,B:null}; drawAll(); runBoth(); }; im.src = src;
+  document.querySelectorAll('.th').forEach(b=>b.classList.toggle('on', ref.sample && b.dataset.f===ref.sample)); }
+function loadFile(f){ const rd = new FileReader(); rd.onload = ()=>setImage(rd.result, {data:rd.result}); rd.readAsDataURL(f); }
+$('#file').onchange = e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); };
+const dz = $('#drop'); ['dragover','dragenter'].forEach(t=>document.addEventListener(t, e=>{ e.preventDefault(); dz.classList.add('hot'); }));
+document.addEventListener('dragleave', ()=>dz.classList.remove('hot'));
+document.addEventListener('drop', e=>{ e.preventDefault(); dz.classList.remove('hot'); const f = e.dataTransfer.files[0]; if(f) loadFile(f); });
+$('#thr').oninput = ()=>{ $('#thrv').textContent = (+$('#thr').value).toFixed(2); drawAll(); };
+$('#lbls').onchange = drawAll;
+$('#selA').onchange = ()=>{ markPreset(); run('A'); }; $('#selB').onchange = ()=>{ markPreset(); run('B'); };
+function markPreset(){ document.querySelectorAll('.preset').forEach((b,i)=>b.classList.toggle('on', PRESETS[i][1]===$('#selA').value && PRESETS[i][2]===$('#selB').value)); }
+function applyPreset(i){ const p = PRESETS[i]; if(!MODELS.find(m=>m.name===p[1]) || !MODELS.find(m=>m.name===p[2])) return;
+  $('#selA').value = p[1]; $('#selB').value = p[2]; markPreset();
+  if(!imgSrc || (imgSrc.sample && !imgSrc.sample.startsWith(p[3]))){ const s = document.querySelector(`.th[data-f^="${p[3]}_"]`); if(s){ s.click(); return; } }
+  runBoth(); }
+document.addEventListener('keydown', e=>{ if(e.target.tagName==='SELECT') return; if(/^[1-9]$/.test(e.key)) applyPreset(+e.key-1); });
+async function init(){
+  MODELS = await (await fetch('/api/models')).json();
+  for(const s of ['A','B']) $('#sel'+s).innerHTML = MODELS.map(m=>`<option value="${m.name}">${m.label||m.name}</option>`).join('');
+  PRESETS = PRESETS_ALL.filter(p=>MODELS.some(m=>m.name===p[1]) && MODELS.some(m=>m.name===p[2]));
+  $('#presets').innerHTML = PRESETS.map((p,i)=>`<button class="preset" data-i="${i}"><span class="k">${i+1}</span>${p[0]}</button>`).join(' ');
+  document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>applyPreset(+b.dataset.i));
+  const S = await (await fetch('/api/samples')).json();
+  $('#samples').innerHTML = S.map(f=>`<button class="th" data-f="${f}"><img src="/samples/${encodeURIComponent(f)}" loading="lazy"><span>${f.startsWith('dior')?'DIOR':'AI-TOD'} · ${f.replace(/^(aitod|dior)_/,'').slice(0,18)}</span></button>`).join('');
+  document.querySelectorAll('.th').forEach(b=>b.onclick=()=>setImage('/samples/'+encodeURIComponent(b.dataset.f), {sample:b.dataset.f}));
+  $('#selA').value = 'aitod44_yoloiod_s1'; $('#selB').value = 'aitod44_full_s1'; markPreset(); drawAll();
+  poll(); }
+async function poll(){ try { const s = await (await fetch('/api/status')).json(); const el = $('#status');
+    el.className = s.loading ? 'busy' : ''; el.textContent = s.error ? 'error: '+s.error : s.loading ? `loading ${s.loading}…` : `ready · ${s.device==='cpu'?'CPU':'GPU'} · ${s.ready.length} model(s) in memory`; } catch(e){ $('#status').textContent = 'server not reachable'; }
+  setTimeout(poll, 1500); }
+new ResizeObserver(drawAll).observe($('#vwA'));
+init();
+</script>
+</body>
+</html>

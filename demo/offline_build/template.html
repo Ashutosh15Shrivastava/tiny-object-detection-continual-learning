@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Object Detection with Continual Learning — Demo</title>
+<style>
+:root{
+  --bg:#0b0f17; --panel:#121826; --panel2:#182033; --line:#26304a; --text:#e8ecf5; --mute:#8d97ad; --dim:#5d6780;
+  --accent:#2fd39a; --warn:#ffc233; --bad:#ff5a5a; --good:#3fe08f; --blue:#5ea8ff;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+  --sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.45}
+button{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:22px;padding:12px 22px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101726,#0b0f17)}
+.brand{display:flex;flex-direction:column}
+.brand b{font-size:17px;letter-spacing:.2px}
+.brand span{color:var(--mute);font-size:12.5px}
+nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+nav button{background:transparent;border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer;color:var(--mute);font-size:14px}
+nav button .k{font-family:var(--mono);font-size:11px;color:var(--dim);margin-right:6px}
+nav button.on{background:var(--panel2);color:var(--text);border-color:#3a4769}
+nav button.on .k{color:var(--accent)}
+main{padding:16px 22px 28px}
+section{display:none}
+section.on{display:block}
+h2{margin:0 0 4px;font-size:22px;font-weight:650}
+.lead{color:var(--mute);max-width:1100px;margin:0 0 14px}
+.lead b{color:var(--text);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.9px;color:var(--mute);font-weight:600}
+.card + .card{margin-top:14px}
+.stage-wrap{position:relative;background:#05070c;border:1px solid var(--line);border-radius:12px;overflow:hidden;height:calc(100vh - 290px);min-height:440px}
+.stage-wrap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:none}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--mute);background:rgba(5,7,12,.75);padding:4px 9px;border-radius:6px;pointer-events:none}
+.thumbs{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding-bottom:4px}
+.thumbs button{flex:0 0 auto;border:2px solid transparent;border-radius:8px;padding:0;background:none;cursor:pointer;position:relative;overflow:hidden}
+.thumbs button img{display:block;width:92px;height:92px;object-fit:cover;opacity:.75}
+.thumbs button.on{border-color:var(--accent)}
+.thumbs button.on img{opacity:1}
+.thumbs button span{position:absolute;left:0;right:0;bottom:0;font-size:10.5px;background:rgba(0,0,0,.65);padding:2px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer;background:var(--panel2);user-select:none}
+.chip i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.chip.off{opacity:.35}
+.chip small{color:var(--mute);font-family:var(--mono)}
+.big{font-size:30px;font-weight:700;font-family:var(--mono);letter-spacing:-.5px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}
+.kv span:nth-child(odd){color:var(--mute)}
+.kv span:nth-child(even){font-family:var(--mono);text-align:right}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex-wrap:wrap}
+.seg button{background:transparent;border:0;border-right:1px solid var(--line);padding:7px 12px;cursor:pointer;color:var(--mute);font-size:13.5px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--panel2);color:var(--text)}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px}
+.toggle{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--mute);cursor:pointer;user-select:none}
+.toggle input{accent-color:var(--accent)}
+.note{font-size:12.5px;color:var(--mute)}
+.note b{color:var(--text)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono)}
+th{color:var(--mute);font-family:var(--sans);font-weight:600;font-size:12.5px}
+th:first-child,td:first-child{text-align:left;font-family:var(--sans)}
+td.hl{color:var(--accent);font-weight:700}
+#t2forget td,#t2forget th{white-space:nowrap;padding:5px 5px;font-size:12.5px}
+#t2forget td:first-child{white-space:normal}
+.timeline{display:flex;gap:8px;margin:4px 0 14px;flex-wrap:wrap}
+.tl{flex:1 1 0;min-width:160px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel);cursor:pointer;transition:.15s}
+.tl .t{font-size:12px;color:var(--mute);display:flex;justify-content:space-between}
+.tl .c{font-size:13px;margin-top:3px}
+.tl.cur{border-color:var(--accent);background:#10241f}
+.tl.past{opacity:.85}
+.tl.past .t b{color:var(--warn)}
+.tl.fut{opacity:.38}
+.play{background:var(--accent);color:#04140d;border:0;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:10px;border-radius:2px;display:inline-block}
+.scroll{max-height:calc(100vh - 330px);overflow:auto}
+.comp{cursor:pointer}
+.comp rect{transition:.15s}
+.comp:hover rect{filter:brightness(1.3)}
+.detail h4{margin:0 0 2px;font-size:19px}
+.detail .tag{display:inline-block;font-size:11.5px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-bottom:10px}
+.detail p{margin:0 0 10px;color:#cfd6e6}
+.formula{font-family:var(--mono);background:#0a0e16;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13.5px;margin:0 0 10px;white-space:pre-wrap;color:#d7f7ea}
+.ev{border-left:3px solid var(--accent);padding:4px 0 4px 10px;font-size:14px;color:#d9e0ee}
+.caveats li{margin-bottom:6px;color:#cfd6e6}
+.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid;margin-left:6px}
+footer{color:var(--dim);font-size:12px;padding:0 22px 16px}
+svg text{font-family:var(--sans)}
+.kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--mute)}
+@media (max-width:1100px){.grid{grid-template-columns:1fr}.stage-wrap{height:70vh}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Tiny Object Detection with Continual Learning</b><span>Interactive demo · Ashutosh Shrivastava · B.Tech Project, IIT Goa</span></div>
+  <nav id="nav">
+    <button data-t="t1" class="on"><span class="k">1</span>Tiny objects</button>
+    <button data-t="t2"><span class="k">2</span>Learning in stages</button>
+    <button data-t="t3"><span class="k">3</span>The old model's labels</button>
+    <button data-t="t4"><span class="k">4</span>Our method</button>
+    <button data-t="t5"><span class="k">5</span>Results</button>
+  </nav>
+</header>
+<main>
+
+<!-- ============ TAB 1 ============ -->
+<section id="t1" class="on">
+  <h2>How small is a "tiny object"?</h2>
+  <p class="lead">Real AI-TOD-v2 validation images with their <b>ground-truth boxes</b>. The average object is only about <b id="t1mean">12</b> pixels across in an 800 × 800 image. <b>Move the mouse over the image</b> to open a magnifier: it shows the actual pixels the detector has to work with.</p>
+  <div class="grid">
+    <div>
+      <div class="stage-wrap" id="v1wrap"><canvas id="v1"></canvas><div class="hint">Hover = magnifier · scroll = zoom level · <span class="kbd">←</span> <span class="kbd">→</span> next image</div></div>
+      <div class="thumbs" id="thumbs1"></div>
+    </div>
+    <div>
+      <div class="card">
+        <h3 id="t1title">Image</h3>
+        <div class="row" style="margin-bottom:6px"><div><div class="big" id="t1count">0</div><div class="note">labelled objects in this image</div></div>
+          <div style="margin-left:auto;text-align:right"><div class="big" id="t1med">0</div><div class="note">median size (px)</div></div></div>
+        <div class="chips" id="t1chips"></div>
+        <div class="row" style="margin:12px 0 0"><label class="toggle"><input type="checkbox" id="t1boxes" checked> show boxes</label></div>
+      </div>
+      <div class="card">
+        <h3>Object size, whole validation set</h3>
+        <div id="t1hist"></div>
+        <p class="note" id="t1histnote"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TAB 2 ============ -->
+<section id="t2">
+  <h2>Learning the classes in stages — and what gets forgotten</h2>
+  <p class="lead">The detector learns a few classes, then new classes arrive <b>without the old labels</b> and without storing old images. After each stage it is tested on <b>every class learned so far</b>. Step through the stages and watch the old classes. All numbers are AP (%) from the project's runs; the white tick is <b>joint training</b> (all classes at once, the upper bound).</p>
+  <div class="row">
+    <span class="lbl">Benchmark</span><div class="seg" id="t2bench"></div>
+    <span class="lbl" style="margin-left:10px">Methods</span><div class="chips" id="t2meth"></div>
+  </div>
+  <div class="row"><button class="play" id="t2play">▶ Play</button><div class="timeline" id="t2tl" style="flex:1;margin:0"></div></div>
+  <div class="grid">
+    <div class="card"><h3 id="t2bartitle">AP per class</h3><div class="scroll" id="t2bars"></div></div>
+    <div>
+      <div class="card"><h3>Overall AP after each stage</h3><div id="t2line"></div></div>
+      <div class="card"><h3>Old classes: right after learning → now</h3><div id="t2forget" style="max-height:calc(100vh - 640px);min-height:200px;overflow:auto"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TAB 3 ============ -->
+<section id="t3">
+  <h2>The old model labels old classes for the new stage (pseudo-labels)</h2>
+  <p class="lead">In a new stage the images still contain old-class objects, but their labels are gone. YOLO-IOD lets the <b>previous model</b> label them, keeping every detection with score ≥ 0.1. These are the <b>actual pseudo-labels</b> written by our runs on AI-TOD 2+2+2+2, checked against the real labels that training never saw: <b style="color:var(--good)">green = correct</b> (IoU ≥ 0.5), <b style="color:var(--bad)">red = wrong</b>, <b style="color:var(--warn)">dashed amber = real old object with no pseudo-label</b>.</p>
+  <div class="row"><span class="lbl">Pseudo-label rule</span><div class="seg" id="t3runs"></div>
+    <label class="toggle" style="margin-left:8px"><input type="checkbox" id="t3new"> show real new-class labels</label>
+    <label class="toggle"><input type="checkbox" id="t3miss" checked> show missed old objects</label></div>
+  <div class="grid">
+    <div>
+      <div class="stage-wrap" id="v3wrap"><canvas id="v3"></canvas><div class="hint">Hover = magnifier (shows scores) · <span class="kbd">←</span> <span class="kbd">→</span> next image · <span class="kbd">Q</span><span class="kbd">W</span><span class="kbd">E</span> switch rule</div></div>
+      <div class="thumbs" id="thumbs3"></div>
+    </div>
+    <div>
+      <div class="card">
+        <h3 id="t3title">Image</h3>
+        <div class="row" style="margin-bottom:8px">
+          <div><div class="big" id="t3kept">0</div><div class="note">pseudo-labels kept</div></div>
+          <div><div class="big" style="color:var(--good)" id="t3tp">0</div><div class="note">correct</div></div>
+          <div><div class="big" style="color:var(--bad)" id="t3fp">0</div><div class="note">wrong</div></div>
+        </div>
+        <div class="kv" id="t3kv"></div>
+        <p class="note" id="t3cls" style="margin:10px 0 0"></p>
+        <div style="margin-top:10px" class="lbl">Score threshold τ per old class</div>
+        <div class="chips" id="t3tau" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <h3>Whole stage: airplane pseudo-labels, stage 1</h3>
+        <div id="t3hist"></div>
+        <p class="note">Old-model scores of every airplane pseudo-label kept by the fixed 0.1 rule (5,366 stage-1 images). Same old model for both rules, so the only difference is the threshold. C2 finds τ from the scores alone (1-D k-means, no labels).</p>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Pseudo-label quality over the whole stage</h3><div id="t3table"></div>
+    <p class="note">Correct = matches a real (hidden) box of the same class with IoU ≥ 0.5. Recall = correct ÷ real objects of that class in the stage images. In stage 3 the three runs also have different old models (C3 and D1/D2 change earlier stages), so that row is not C2 alone.</p></div>
+</section>
+
+<!-- ============ TAB 4 ============ -->
+<section id="t4">
+  <h2>Our method: YOLO-IOD + targeted fixes</h2>
+  <p class="lead">Every component is an on/off switch; all off = the original YOLO-IOD. <b>Click a component</b> to see the problem it solves, the rule and the measured evidence. <b>FULL = A1 A2 A6 D1 D2 C2 C3 E1</b> (+E0 in every run), exemplar-free.</p>
+  <div class="grid">
+    <div>
+      <div class="card"><h3>One incremental stage t</h3><div id="t4diag"></div></div>
+      <div class="card"><h3>Ablation ladder (final AP after the last stage)</h3><div class="row"><div class="seg" id="t4bench"></div></div><div id="t4ladder"></div></div>
+    </div>
+    <div class="card detail" id="t4detail"></div>
+  </div>
+</section>
+
+<!-- ============ TAB 5 ============ -->
+<section id="t5">
+  <h2>Results</h2>
+  <p class="lead">Final AP after the last stage (mAP 0.50:0.95). AI-TOD is the main target; nobody has published continual-learning results on it, so we compare with YOLO-IOD run by us. On DIOR-IOD we follow <b>STAR-IOD's exact protocol</b> to compare with the published state of the art.</p>
+  <div class="grid">
+    <div>
+      <div class="card"><h3>Final AP</h3><div id="t5bars"></div>
+        <div class="legend" id="t5legend" style="margin-top:8px"></div></div>
+      <div class="card"><div id="t5table"></div></div>
+    </div>
+    <div class="card"><h3>How to read these numbers</h3><ul class="caveats" style="padding-left:18px;margin:0">
+      <li><b>Different detector from STAR-IOD</b> (YOLO-World-X vs Grounding DINO). Our unchanged YOLO-IOD run already scores 38.9 on 5+5+5+5, above STAR-IOD's 36.9, so part of the margin is the detector. The fair claim: on the same detector our components add <b>+7.9</b> (10+10) and <b>+10.6</b> (5+5+5+5) AP over YOLO-IOD, and FULL is above the best published number under the same protocol.</li>
+      <li><b>One run per configuration</b>; repeat noise is about ±0.6 AP on AI-TOD.</li>
+      <li><b>C1 stores old images</b> (5 % replay), so it is not exemplar-free and is never used in the STAR-IOD comparison.</li>
+      <li>New-class AP on AI-TOD 2+2+2+2 stays near 5: the last stage is person and windmill (12.6 and 2.1 AP even in joint training).</li>
+      <li>Gap to joint training remains: 7.8 (10+10) and 12.0 (5+5+5+5) AP on DIOR.</li>
+    </ul></div>
+  </div>
+</section>
+</main>
+<footer>Every image, box, pseudo-label and AP value on this page is a real output of the project's experiments (IIT Goa DGX, YOLO-World-X, 1–3 Dec 2026). No model runs inside this page. Keys: <span class="kbd">1</span>–<span class="kbd">5</span> tabs, <span class="kbd">←</span> <span class="kbd">→</span> step, <span class="kbd">Space</span> play.</footer>
+
+<script>
+const D = /*__DATA__*/null;
+const IMG = /*__IMAGES__*/null;
+const CL = D.classes;
+const CC = ['#ff5c6c','#ffb020','#ffe45c','#3ddcff','#4f8bff','#c38bff','#ff7ad9','#ffffff'];
+const MC = ['#8a93a6','#5ea8ff','#c18cff','#2fd39a','#f5b942','#4fd1c5'];
+const mcol = n => n.startsWith('YOLO-IOD')?MC[0]: n.startsWith('FULL + C1')?MC[4]: n.startsWith('FULL')?MC[3]: n.includes('C2')?MC[2]: n.includes('D1')?MC[5]: MC[1];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const short = c => c.replace('expressway service area','expr. service area').replace('expressway toll station','expr. toll station');
+const fmt = (v,d=1) => v==null ? '–' : (+v).toFixed(d);
+const imgCache = {};
+function getImg(name){ if(!imgCache[name]){ const im = new Image(); im.src = IMG[name]; imgCache[name] = im; } return imgCache[name]; }
+
+/* ---------- tabs & keys ---------- */
+let curTab = 't1';
+function showTab(t){ curTab = t; document.querySelectorAll('section').forEach(s=>s.classList.toggle('on', s.id===t));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.t===t));
+  if(t==='t1') V1.resize(); if(t==='t3') V3.resize(); }
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+document.addEventListener('keydown', e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(/^[1-5]$/.test(e.key)){ showTab('t'+e.key); return; }
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ const d = e.key==='ArrowRight'?1:-1;
+    if(curTab==='t1') setGallery((gi+d+D.gallery.length)%D.gallery.length);
+    if(curTab==='t2') { stopPlay(); setStage(Math.max(0,Math.min(nStages()-1, st2+d))); }
+    if(curTab==='t3') setScene((si+d+D.scenes.length)%D.scenes.length);
+    if(curTab==='t4') { const k=Object.keys(COMP); selComp(k[(k.indexOf(compSel)+d+k.length)%k.length]); }
+    e.preventDefault(); }
+  if(e.key===' ' && curTab==='t2'){ togglePlay(); e.preventDefault(); }
+  if(curTab==='t3' && 'qwe'.includes(e.key.toLowerCase())) setRun('qwe'.indexOf(e.key.toLowerCase()));
+});
+
+/* ---------- image viewer with magnifier ---------- */
+function Viewer(canvas, wrap){
+  const ctx = canvas.getContext('2d'); const v = {img:null, overlay:null, mouse:null, zoom:5, s:1, ox:0, oy:0};
+  v.resize = () => { const r = wrap.getBoundingClientRect(); if(!r.width) return; const dpr = window.devicePixelRatio||1;
+    canvas.width = r.width*dpr; canvas.height = r.height*dpr; v.W = r.width; v.H = r.height; v.dpr = dpr; v.draw(); };
+  v.set = (name, overlay) => { v.img = getImg(name); v.overlay = overlay; if(v.img.complete) v.draw(); else v.img.onload = v.draw; };
+  v.draw = () => { if(!v.img || !v.W) return; const {W,H,dpr} = v; ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.fillStyle = '#05070c'; ctx.fillRect(0,0,W,H);
+    const iw = v.img.naturalWidth||800, ih = v.img.naturalHeight||800; v.s = Math.min(W/iw, H/ih); v.ox = (W-iw*v.s)/2; v.oy = (H-ih*v.s)/2;
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(v.img, v.ox, v.oy, iw*v.s, ih*v.s);
+    if(v.overlay) v.overlay(ctx, v.s, v.ox, v.oy, false);
+    if(v.mouse){ const [mx,my] = v.mouse; const cx = (mx-v.ox)/v.s, cy = (my-v.oy)/v.s;
+      if(cx>=0 && cy>=0 && cx<=iw && cy<=ih){ const R = Math.min(170, Math.min(W,H)*0.26), s2 = v.s*v.zoom; const ox2 = mx-cx*s2, oy2 = my-cy*s2;
+        ctx.save(); ctx.beginPath(); ctx.arc(mx,my,R,0,Math.PI*2); ctx.clip(); ctx.fillStyle='#000'; ctx.fillRect(mx-R,my-R,2*R,2*R);
+        ctx.imageSmoothingEnabled = false; ctx.drawImage(v.img, ox2, oy2, iw*s2, ih*s2);
+        if(v.overlay) v.overlay(ctx, s2, ox2, oy2, true); ctx.restore();
+        ctx.beginPath(); ctx.arc(mx,my,R,0,Math.PI*2); ctx.lineWidth=2.5; ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.stroke();
+        // scale bar: 10 image pixels
+        const L = 10*s2; ctx.fillStyle='rgba(0,0,0,.7)'; ctx.fillRect(mx-L/2-6, my+R-34, L+12, 24);
+        ctx.fillStyle='#fff'; ctx.fillRect(mx-L/2, my+R-16, L, 3); ctx.font='11px Segoe UI, sans-serif'; ctx.textAlign='center';
+        ctx.fillText('10 px', mx, my+R-20); ctx.fillText('×'+v.zoom, mx, my-R+16);
+      } }
+  };
+  canvas.addEventListener('mousemove', e=>{ const r = canvas.getBoundingClientRect(); v.mouse=[e.clientX-r.left, e.clientY-r.top]; v.draw(); });
+  canvas.addEventListener('mouseleave', ()=>{ v.mouse=null; v.draw(); });
+  canvas.addEventListener('wheel', e=>{ v.zoom = Math.max(2, Math.min(12, v.zoom + (e.deltaY<0?1:-1))); v.draw(); e.preventDefault(); }, {passive:false});
+  new ResizeObserver(v.resize).observe(wrap);
+  return v;
+}
+function rect(ctx, b, s, ox, oy, color, lw, dash){ ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash||[]);
+  ctx.strokeRect(ox + b[0]*s, oy + b[1]*s, Math.max(b[2]*s,1.5), Math.max(b[3]*s,1.5)); }
+
+/* ---------- TAB 1 ---------- */
+const V1 = Viewer($('#v1'), $('#v1wrap')); let gi = 0; const t1on = new Set(CL.map((_,i)=>i));
+function median(a){ if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); return b[Math.floor(b.length/2)]; }
+function setGallery(i){ gi = i; const g = D.gallery[i];
+  document.querySelectorAll('#thumbs1 button').forEach((b,k)=>b.classList.toggle('on',k===i));
+  $('#t1title').textContent = g.title; $('#t1count').textContent = g.boxes.length;
+  $('#t1med').textContent = fmt(median(g.boxes.map(b=>Math.sqrt(b[2]*b[3]))),1);
+  const cnt = CL.map((_,c)=>g.boxes.filter(b=>b[4]===c).length);
+  $('#t1chips').innerHTML = CL.map((n,c)=> cnt[c] ? `<span class="chip ${t1on.has(c)?'':'off'}" data-c="${c}"><i style="background:${CC[c]}"></i>${n} <small>${cnt[c]}</small></span>` : '').join('');
+  document.querySelectorAll('#t1chips .chip').forEach(ch=>ch.onclick=()=>{ const c=+ch.dataset.c; t1on.has(c)?t1on.delete(c):t1on.add(c); setGallery(gi); });
+  V1.set(g.img, (ctx,s,ox,oy,inL)=>{ if(!$('#t1boxes').checked) return; for(const b of g.boxes) if(t1on.has(b[4])) rect(ctx,b,s,ox,oy,CC[b[4]], inL?2:1.4); });
+}
+$('#thumbs1').innerHTML = D.gallery.map((g,i)=>`<button data-i="${i}"><img src="${IMG[g.img]}"><span>${esc(g.title)}</span></button>`).join('');
+document.querySelectorAll('#thumbs1 button').forEach(b=>b.onclick=()=>setGallery(+b.dataset.i));
+$('#t1boxes').onchange = ()=>V1.draw();
+(function(){ const S = D.sizes; $('#t1mean').textContent = fmt(S.mean,1);
+  const W=350,H=190,pl=34,pb=34,pt=10, n=S.hist.length, mx=Math.max(...S.hist), bw=(W-pl-6)/n;
+  const bandC = ['#ff5c6c','#ffb020','#5ea8ff','#2fd39a'];
+  let h = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  S.hist.forEach((v,i)=>{ const x0=S.edges[i]; const c = x0<8?0:x0<16?1:x0<32?2:3; const bh=(H-pb-pt)*v/mx;
+    h += `<rect x="${pl+i*bw+.5}" y="${H-pb-bh}" width="${bw-1}" height="${bh}" fill="${bandC[c]}" opacity=".85"><title>${x0}–${x0+2} px: ${v.toLocaleString()} objects</title></rect>`; });
+  [0,8,16,32,64].forEach(t=>{ const x = pl + t/64*(W-pl-6); h += `<line x1="${x}" x2="${x}" y1="${H-pb}" y2="${H-pb+4}" stroke="#5d6780"/><text x="${x}" y="${H-pb+16}" fill="#8d97ad" font-size="11" text-anchor="middle">${t}</text>`; });
+  h += `<text x="${(W+pl)/2}" y="${H-3}" fill="#8d97ad" font-size="11" text-anchor="middle">object size √(w·h) in pixels (64+ grouped at the end)</text>`;
+  h += `<text x="4" y="${pt+8}" fill="#8d97ad" font-size="10">${(mx/1000).toFixed(0)}k</text></svg>`;
+  const names = ['very tiny < 8','tiny 8–16','small 16–32','medium 32+'];
+  h += `<div class="legend" style="margin-top:4px">${names.map((n,i)=>`<span><i style="background:${bandC[i]}"></i>${n}: <b style="color:#e8ecf5;font-family:var(--mono)">${(S.buckets[i]*100).toFixed(1)}%</b></span>`).join('')}</div>`;
+  $('#t1hist').innerHTML = h;
+  $('#t1histnote').innerHTML = `<b>${S.n.toLocaleString()}</b> objects in <b>${S.images.toLocaleString()}</b> images; mean <b>${fmt(S.mean,1)} px</b>, median <b>${fmt(S.median,1)} px</b>. <b>${((S.buckets[0]+S.buckets[1])*100).toFixed(0)}%</b> are smaller than 16 px — on that scale a 1–2 px shift of a box already changes its IoU a lot.`;
+})();
+
+/* ---------- TAB 2 ---------- */
+const BK = Object.keys(D.bench); let bk = 'aitod44', st2 = 0; let mOn = new Set();
+function defaultMethods(){ const ms = D.bench[bk].methods; mOn = new Set([0, ms.findIndex(m=>m[0].startsWith('FULL ('))]); }
+defaultMethods(); let playT = null;
+const SC = ['#5ea8ff','#ffb547','#c07bff','#4fd1a5'];
+const nStages = () => D.bench[bk].groups.length;
+$('#t2bench').innerHTML = BK.map(k=>`<button data-k="${k}">${D.bench[k].name}</button>`).join('');
+document.querySelectorAll('#t2bench button').forEach(b=>b.onclick=()=>{ stopPlay(); bk=b.dataset.k; defaultMethods(); st2=nStages()-1; renderT2(); });
+function stageOf(b, c){ return b.groups.findIndex(g=>g.includes(c)); }
+function renderT2(){ const b = D.bench[bk]; const ms = b.methods;
+  document.querySelectorAll('#t2bench button').forEach(x=>x.classList.toggle('on', x.dataset.k===bk));
+  $('#t2meth').innerHTML = ms.map((m,i)=>`<span class="chip ${mOn.has(i)?'':'off'}" data-i="${i}"><i style="background:${mcol(m[0])}"></i>${esc(m[0])}</span>`).join('');
+  document.querySelectorAll('#t2meth .chip').forEach(ch=>ch.onclick=()=>{ const i=+ch.dataset.i; if(mOn.has(i)){ if(mOn.size>1) mOn.delete(i);} else mOn.add(i); renderT2(); });
+  // timeline
+  $('#t2tl').innerHTML = b.groups.map((g,k)=>{ const cls = k===st2?'cur':k<st2?'past':'fut';
+    return `<div class="tl ${cls}" data-k="${k}"><div class="t"><span>Stage ${k}${k===0?' · base':''}</span><b>${k<st2?'labels gone':k===st2?'training now':''}</b></div><div class="c" style="color:${SC[k]}">${g.map(esc).join(', ')}</div></div>`; }).join('');
+  document.querySelectorAll('#t2tl .tl').forEach(x=>x.onclick=()=>{ stopPlay(); setStage(+x.dataset.k); });
+  drawBars(); drawLine(); drawForget(); }
+function setStage(k){ st2 = k; renderT2(); }
+function drawBars(){ const b = D.bench[bk]; const on = [...mOn].sort();
+  const classes = b.groups.flat(); const isA = bk.startsWith('aitod'); const xmax = isA ? 60 : 90;
+  const W=900, lw=200, rh = on.length*15+12, H = classes.length*rh + 30, plotW = W-lw-60;
+  let h = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for(let t=0;t<=xmax;t+= isA?10:15){ const x = lw + t/xmax*plotW; h += `<line x1="${x}" x2="${x}" y1="0" y2="${H-22}" stroke="#1d2538"/><text x="${x}" y="${H-6}" fill="#5d6780" font-size="11" text-anchor="middle">${t}</text>`; }
+  classes.forEach((c,ri)=>{ const sg = stageOf(b,c); const y0 = ri*rh + 4; const learned = sg <= st2;
+    h += `<text x="${lw-10}" y="${y0 + rh/2}" fill="${learned?SC[sg]:'#3e475e'}" font-size="14" text-anchor="end" dominant-baseline="middle">${esc(short(c))}${learned && sg<st2?' ◂old':''}</text>`;
+    if(!learned){ h += `<text x="${lw+6}" y="${y0+rh/2}" fill="#3e475e" font-size="12" dominant-baseline="middle">not learned yet (stage ${sg})</text>`; return; }
+    on.forEach((mi,j)=>{ const v = b.methods[mi][1][st2].pc[c]; const y = y0 + 3 + j*15; const w = Math.max(0, v/xmax*plotW);
+      h += `<rect x="${lw}" y="${y}" width="${w}" height="12" rx="2" fill="${mcol(b.methods[mi][0])}"><title>${esc(b.methods[mi][0])} · ${esc(c)}: ${fmt(v)} AP</title></rect>`;
+      h += `<text x="${lw+w+5}" y="${y+10}" fill="#aab3c7" font-size="12" font-family="Consolas,monospace">${fmt(v)}</text>`; });
+    const jv = b.joint.pc[c]; if(jv!=null){ const x = lw + jv/xmax*plotW; h += `<line x1="${x}" x2="${x}" y1="${y0+1}" y2="${y0+rh-4}" stroke="#fff" stroke-width="2"><title>joint: ${fmt(jv)}</title></line>`; }
+  });
+  h += '</svg>'; $('#t2bars').innerHTML = h;
+  $('#t2bartitle').textContent = `AP per class after stage ${st2} (tested on ${b.groups.slice(0,st2+1).flat().length} classes)`; }
+function drawLine(){ const b = D.bench[bk]; const n = nStages(); const on=[...mOn].sort(); const W=360,H=230,pl=34,pr=40,pt=12,pb=28;
+  const all = on.flatMap(mi=>b.methods[mi][1].map(x=>x.AP)).concat([b.joint.AP]).concat(b.star?[b.star]:[]);
+  const ymax = Math.ceil(Math.max(...all)/10)*10, ymin = Math.max(0, Math.floor(Math.min(...all)/10)*10);
+  const X = k => pl + (n===1?0.5:k/(n-1))*(W-pl-pr), Y = v => pt + (1-(v-ymin)/(ymax-ymin))*(H-pt-pb);
+  let h = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for(let v=ymin; v<=ymax; v+=10){ h += `<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1d2538"/><text x="${pl-6}" y="${Y(v)+4}" fill="#5d6780" font-size="11" text-anchor="end">${v}</text>`; }
+  for(let k=0;k<n;k++) h += `<text x="${Math.min(X(k), W-26)}" y="${H-8}" fill="${k===st2?'#e8ecf5':'#5d6780'}" font-size="11" text-anchor="middle">stage ${k}</text>`;
+  h += `<line x1="${X(st2)}" x2="${X(st2)}" y1="${pt}" y2="${H-pb}" stroke="#2fd39a" stroke-opacity=".35" stroke-width="10"/>`;
+  h += `<line x1="${pl}" x2="${W-pr}" y1="${Y(b.joint.AP)}" y2="${Y(b.joint.AP)}" stroke="#fff" stroke-dasharray="4 4" opacity=".7"/><text x="${W-pr}" y="${Y(b.joint.AP)-5}" fill="#fff" font-size="11" text-anchor="end">joint ${fmt(b.joint.AP)}</text>`;
+  if(b.star){ h += `<circle cx="${X(n-1)}" cy="${Y(b.star)}" r="5" fill="none" stroke="#ff5a5a" stroke-width="2"/><text x="${X(n-1)-8}" y="${Y(b.star)+4}" fill="#ff8a8a" font-size="11" text-anchor="end">STAR-IOD ${b.star}</text>`; }
+  on.forEach(mi=>{ const s = b.methods[mi][1]; const pts = s.map((x,k)=>`${X(k)},${Y(x.AP)}`).join(' ');
+    h += `<polyline points="${pts}" fill="none" stroke="${mcol(b.methods[mi][0])}" stroke-width="2.5"/>`;
+    s.forEach((x,k)=>{ h += `<circle cx="${X(k)}" cy="${Y(x.AP)}" r="${k===st2?5:3}" fill="${mcol(b.methods[mi][0])}"><title>${esc(b.methods[mi][0])}, stage ${k}: ${fmt(x.AP)}</title></circle>`; });
+    const v = s[st2].AP; h += `<text x="${X(st2)+8}" y="${Y(v)+4}" fill="${mcol(b.methods[mi][0])}" font-size="12" font-weight="700" font-family="Consolas,monospace">${fmt(v)}</text>`; });
+  h += '</svg><p class="note">Each point = AP over all classes learned up to that stage, so the class set grows from left to right.</p>'; $('#t2line').innerHTML = h; }
+function drawForget(){ const b = D.bench[bk]; const on=[...mOn].sort();
+  if(st2===0){ $('#t2forget').innerHTML = '<p class="note">Stage 0 is the base stage: nothing is old yet. Step forward (<span class="kbd">→</span>) to the next stage.</p>'; return; }
+  const old = b.groups.slice(0,st2).flat();
+  let h = '<table><tr><th>class</th>' + on.map(mi=>`<th style="color:${mcol(b.methods[mi][0])}">${esc(b.methods[mi][0].split(' (')[0])}</th>`).join('') + '</tr>';
+  const keep = on.map(()=>[0,0]);
+  for(const c of old){ const sg = stageOf(b,c); h += `<tr><td style="color:${SC[sg]}">${esc(short(c))}</td>`;
+    on.forEach((mi,j)=>{ const a = b.methods[mi][1][sg].pc[c], z = b.methods[mi][1][st2].pc[c]; keep[j][0]+=a; keep[j][1]+=z; const d = z-a;
+      h += `<td title="right after stage ${sg} → after stage ${st2}">${fmt(a)} → <b style="color:${d< -3?'#ff7b7b':d>1?'#5fe6a2':'#e8ecf5'}">${fmt(z)}</b></td>`; }); h += '</tr>'; }
+  h += '<tr><td><b>kept</b></td>' + keep.map(k=>`<td><b>${k[0]?Math.round(100*k[1]/k[0]):0}%</b></td>`).join('') + '</tr></table>';
+  h += `<p class="note">"kept" = sum of the old classes' AP now ÷ their AP right after they were learned.</p>`;
+  $('#t2forget').innerHTML = h; }
+function stopPlay(){ if(playT){ clearInterval(playT); playT=null; $('#t2play').textContent='▶ Play'; } }
+function togglePlay(){ if(playT){ stopPlay(); return; } st2 = 0; renderT2(); $('#t2play').textContent='❚❚ Pause';
+  playT = setInterval(()=>{ if(st2 >= nStages()-1){ stopPlay(); return; } setStage(st2+1); }, 1800); }
+$('#t2play').onclick = togglePlay;
+
+/* ---------- TAB 3 ---------- */
+const V3 = Viewer($('#v3'), $('#v3wrap')); let si = 0, ri = 0;
+const RUNC = ['#8a93a6','#c18cff','#2fd39a'];
+$('#t3runs').innerHTML = D.scenes[0].runs.map((r,i)=>`<button data-i="${i}">${'QWE'[i]} · ${esc(r.label)}</button>`).join('');
+document.querySelectorAll('#t3runs button').forEach(b=>b.onclick=()=>setRun(+b.dataset.i));
+function setRun(i){ ri = i; setScene(si); }
+function setScene(i){ si = i; const sc = D.scenes[i]; const run = sc.runs[ri];
+  document.querySelectorAll('#thumbs3 button').forEach((b,k)=>b.classList.toggle('on',k===i));
+  document.querySelectorAll('#t3runs button').forEach((b,k)=>b.classList.toggle('on',k===ri));
+  $('#t3title').textContent = sc.title;
+  const tp = run.ps.filter(p=>p[6]).length, fp = run.ps.length - tp;
+  // which real old objects got no correct pseudo-label?
+  const hidden = sc.gt.filter(g=>sc.old.includes(g[4]));
+  const miss = hidden.filter(g=>!run.ps.some(p=>p[6] && p[4]===g[4] && iou(p,g)>=0.5));
+  $('#t3kept').textContent = run.ps.length; $('#t3tp').textContent = tp; $('#t3fp').textContent = fp;
+  $('#t3kv').innerHTML = `<span>precision</span><span>${run.ps.length?Math.round(100*tp/run.ps.length)+'%':'–'}</span>
+    <span>real old objects (hidden)</span><span>${hidden.length}</span><span>… found by a pseudo-label</span><span>${hidden.length-miss.length}</span>
+    <span>new-class labels (real)</span><span>${sc.gt.filter(g=>sc.new.includes(g[4])).length}</span>`;
+  $('#t3cls').innerHTML = `<b>Old classes</b> (labels gone): ${sc.old.map(c=>CL[c]).join(', ')}<br><b>New classes</b> (labelled): ${sc.new.map(c=>CL[c]).join(', ')}`;
+  $('#t3tau').innerHTML = sc.old.map(c=>`<span class="chip"><i style="background:${CC[c]}"></i>${CL[c]} <small>${fmt(sc.tau[ri][c]??0.1,2)}</small></span>`).join('');
+  V3.set(sc.img, (ctx,s,ox,oy,inL)=>{
+    if($('#t3new').checked) for(const g of sc.gt) if(sc.new.includes(g[4])) rect(ctx,g,s,ox,oy,'rgba(94,168,255,.55)',inL?1.5:1);
+    if($('#t3miss').checked) for(const g of miss) rect(ctx,g,s,ox,oy,'#ffc233',inL?2:1.4,[4,3]);
+    for(const p of run.ps){ rect(ctx,p,s,ox,oy,p[6]?'#3fe08f':'#ff4d4d',inL?2.2:1.6);
+      if(inL){ ctx.setLineDash([]); ctx.font='bold 11px Consolas, monospace'; const tx = ox+p[0]*s, ty = oy+p[1]*s-3; const lab = CL[p[4]].split(' ')[0]+' '+p[5].toFixed(2);
+        ctx.fillStyle='rgba(0,0,0,.7)'; ctx.fillRect(tx-1, ty-11, ctx.measureText(lab).width+4, 13); ctx.fillStyle = p[6]?'#7dffb5':'#ff9a9a'; ctx.fillText(lab, tx+1, ty); } }
+  });
+}
+function iou(a,b){ const x1=Math.max(a[0],b[0]), y1=Math.max(a[1],b[1]), x2=Math.min(a[0]+a[2],b[0]+b[2]), y2=Math.min(a[1]+a[3],b[1]+b[3]);
+  const i=Math.max(0,x2-x1)*Math.max(0,y2-y1); return i/(a[2]*a[3]+b[2]*b[3]-i); }
+$('#thumbs3').innerHTML = D.scenes.map((g,i)=>`<button data-i="${i}"><img src="${IMG[g.img]}"><span>${esc(g.title)}</span></button>`).join('');
+document.querySelectorAll('#thumbs3 button').forEach(b=>b.onclick=()=>setScene(+b.dataset.i));
+$('#t3new').onchange = $('#t3miss').onchange = ()=>V3.draw();
+(function(){ const r = D.psStats[0]; const e = r.hist.edges, n = r.hist.tp.length; const W=350,H=200,pl=34,pr=8,pt=14,pb=34;
+  const tot = r.hist.tp.map((v,i)=>v+r.hist.fp[i]); const mx = Math.max(...tot); const sq = v=>Math.sqrt(v/mx);
+  const X = v => pl + (v-0.1)/0.9*(W-pl-pr), bw = (W-pl-pr)/n;
+  let h = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for(let i=0;i<n;i++){ const hf = sq(r.hist.fp[i])*(H-pt-pb), ht = sq(tot[i])*(H-pt-pb);
+    h += `<rect x="${pl+i*bw+.5}" y="${H-pb-ht}" width="${bw-1}" height="${ht}" fill="#ff5a5a"><title>score ${e[i].toFixed(3)}–${e[i+1].toFixed(3)}: ${r.hist.fp[i]} wrong, ${r.hist.tp[i]} correct</title></rect>`;
+    const htp = ht - hf; if(htp>0) h += `<rect x="${pl+i*bw+.5}" y="${H-pb-ht}" width="${bw-1}" height="${htp}" fill="#3fe08f"/>`; }
+  [0.1,0.25,0.5,0.75,1].forEach(t=>{ h += `<text x="${X(t)}" y="${H-pb+14}" fill="#5d6780" font-size="11" text-anchor="middle">${t}</text>`; });
+  h += `<text x="${(W+pl)/2}" y="${H-4}" fill="#8d97ad" font-size="11" text-anchor="middle">old model's airplane score</text>`;
+  h += `<text x="10" y="${(H-pb+pt)/2}" fill="#8d97ad" font-size="10" transform="rotate(-90 10 ${(H-pb+pt)/2})" text-anchor="middle">count (√ scale)</text>`;
+  h += `<line x1="${X(r.tau)}" x2="${X(r.tau)}" y1="${pt-6}" y2="${H-pb}" stroke="#c18cff" stroke-width="2"/><text x="${X(r.tau)+5}" y="${pt+2}" fill="#d9b8ff" font-size="11">C2: τ = ${r.tau.toFixed(2)}</text>`;
+  h += `<line x1="${X(0.1)}" x2="${X(0.1)}" y1="${pt-6}" y2="${H-pb}" stroke="#8a93a6" stroke-width="2"/><text x="${X(0.1)+4}" y="${pt+16}" fill="#aab3c7" font-size="11">0.1</text></svg>`;
+  const a = r.runs[0], c = r.runs[1];
+  h += `<div class="legend"><span><i style="background:#3fe08f"></i>correct</span><span><i style="background:#ff5a5a"></i>wrong</span></div>`;
+  h += `<p class="note" style="margin-top:6px">Fixed 0.1: <b>${a.kept}</b> kept, <b>${a.tp}</b> correct (${Math.round(100*a.tp/a.kept)}%). C2: <b>${c.kept}</b> kept, <b>${c.tp}</b> correct (${Math.round(100*c.tp/c.kept)}%). Most wrong labels sit at low scores.</p>`;
+  $('#t3hist').innerHTML = h;
+  let t = '<table><tr><th>stage · class</th><th>real objects</th>' + r.runs.map((x,i)=>`<th style="color:${RUNC[i]}">${esc(x.label)}<br>kept · correct · precision · recall</th>`).join('') + '</tr>';
+  for(const s of D.psStats){ t += `<tr><td>stage ${s.stage} · ${CL[s.cls]}</td><td>${s.runs[0].real.toLocaleString()}</td>` + s.runs.map(x=>`<td>${x.kept.toLocaleString()} · ${x.tp.toLocaleString()} · <b>${Math.round(100*x.tp/x.kept)}%</b> · ${Math.round(100*x.tp/x.real)}%</td>`).join('') + '</tr>'; }
+  $('#t3table').innerHTML = t + '</table>';
+})();
+
+/* ---------- TAB 4 ---------- */
+const COMP = {
+  A1:{n:'A1 — Stage-length warm-up',g:'learn each stage properly',
+    p:'The learning rate starts near zero and ramps up during a "warm-up" of at least 2000 iterations. Short stages (2+2+2+2 stage 0 has only 220 iterations) ended before the ramp did, so they trained at a few percent of the intended speed.',
+    f:"W' = min( W , round(0.15 · E · N_e) )\nW = original warm-up = max(3·N_e, 2000)   E = 20 epochs   N_e = iterations per epoch",
+    r:'Long stages are unchanged (15 % is exactly what the original rule gives them). Only short stages get a shorter ramp.',
+    e:'Stage 0 of AI-TOD 2+2+2+2: <b>1.9 → 12.4 AP</b>. Final AP <b>+1.0</b> (4+4) and <b>+1.8</b> (2+2+2+2), tested alone.'},
+  A2:{n:'A2 — Repeat-factor sampling',g:'learn each stage properly',
+    p:'Rare classes appear in very few images (windmill in 0.3 % of the stage), so they get almost no training signal and stay near 0 AP.',
+    f:'f_c = share of stage images containing class c\nr_c = max(1, √(0.2 / f_c))      r_image = min(max over its classes r_c, 4)',
+    r:'An image is shown ⌊r⌋ times per epoch (+1 with probability r − ⌊r⌋). Windmill: f = 0.003 → r = 4 (capped); swimming pool: r = 2.83. The square root and the cap avoid memorising a handful of images. From the LVIS paper.',
+    e:'Final AP <b>+1.6</b> (4+4) and <b>+1.1</b> (2+2+2+2), tested alone. A1 + A2 = "A1A2", our reference model.'},
+  A6:{n:'A6 — Vertical and 180° flips',g:'learn each stage properly',
+    p:'Default augmentation only flips left–right. Aerial images have no natural "up": a plane pointing north is as common as one pointing south.',
+    f:'none / horizontal / vertical / both  — each with probability 0.25',
+    r:'Boxes are flipped with the image, so labels stay exact. More orientation variety at no labelling cost.',
+    e:'Part of FULL; not tested alone.'},
+  D1:{n:'D1 — Stronger base model and stage teacher',g:'build a strong base model',
+    p:'YOLO-IOD lets only a small share of the weights change (IKS, kernel selection) to protect old knowledge. In the base stage and in the stage teacher there is no old knowledge to protect, so this only costs accuracy.',
+    f:'base stage: IKS ratio K = 0.8 (instead of 0.2)\nstage teacher: trained without IKS\nstudent: unchanged (IKS 12 %)',
+    r:'The student, which carries the old knowledge, keeps IKS. Only models with nothing to forget are freed.',
+    e:'With D2: base-model AP <b>29.5 → 35.0</b> (AI-TOD 4+4), <b>39.3 → 48.2</b> (DIOR 10+10), <b>42.5 → 55.2</b> (DIOR 5+5+5+5). Final AI-TOD 4+4: 18.7 → 21.9.'},
+  D2:{n:'D2 — Fully trained base stage',g:'build a strong base model',
+    p:'Even with K = 0.8, IKS never trains BatchNorm, biases, the stem or the text head — exactly the parts needed to adapt a COCO-trained detector to aerial images.',
+    f:'base stage = trained like joint training: every parameter trainable',
+    r:'Side effect: a stronger base model has more to lose (4+4 base classes 35.0 → 25.8 after stage 1). That is why D1/D2 always come with C2/C3.',
+    e:'See D1 (measured together).'},
+  C2:{n:'C2 — Precision-first pseudo-labels',g:'keep the old knowledge',
+    p:'With the fixed threshold 0.1, most pseudo-labels of old classes are wrong (vehicles scored as "airplane", etc.). The student is then trained on mostly wrong positives.',
+    f:'per old class c: split candidate scores into 2 groups (1-D k-means)\nτ_c = clip( (μ_low + μ_high) / 2 , 0.1 , 0.5 )\nkeep score > τ_c, then class-agnostic NMS (IoU > 0.65)',
+    r:'The threshold comes from the scores themselves; no human labels. Never below 0.1, so C2 never keeps more than the original. Class-agnostic NMS removes one object labelled as two old classes.',
+    e:'AI-TOD 2+2+2+2 stage 1, airplane: <b>986 → 272</b> kept, precision <b>8 % → 23 %</b> (tab 3). Stage 3, vehicle: precision <b>49 % → 88 %</b>.'},
+  C3:{n:'C3 — Old-class score protection',g:'keep the old knowledge',
+    p:'Everywhere without a label, the loss says "old class probability = 0". The network is actively taught that unlabelled airplanes are background (background shift).',
+    f:'for old class c at a prior point a that is not assigned to any object:\n   target y(a,c) = σ(z_old(a,c))   (the old model\'s probability)\notherwise the target is unchanged',
+    r:'Unlabelled does not mean background: the student copies the old model\'s opinion there, instead of being pushed to 0. A distillation of the old scores at every prior point, inside the existing loss. Idea from MiB (CVPR 2020).',
+    e:'C2 + C3, DIOR 5+5+5+5: <b>42.7 → 46.8</b>; old classes <b>43.3 → 48.9</b>, new unchanged. Airport 18.3 → 34.2; expressway service area 2.0 → 28.6.'},
+  E1:{n:'E1 — Teachers\' BatchNorm kept fixed',g:'keep the old knowledge',
+    p:'The two teachers sit inside the student object; the framework switches the whole model to training mode each epoch, so the teachers\' BatchNorm used batch statistics and drifted — the "frozen" teacher was not frozen.',
+    f:'teachers: BatchNorm layers in eval mode (stored statistics)',
+    r:'Only BatchNorm is switched, to avoid changing how YOLO-World handles its text embeddings.',
+    e:'One-batch check: only <b>7–26 %</b> of the teacher\'s 1,000 most confident prior points were the same in the two modes. Part of FULL; not tested alone.'},
+  E0:{n:'E0 — Distillation independent of GPU count',g:'make runs comparable',
+    p:'The detection loss is multiplied by the number of GPUs, the distillation losses are not — so on 1 GPU distillation was twice as strong as on 2.',
+    f:'distillation × (number of GPUs ÷ 2)',
+    r:'On in every run, including the baselines (DIOR 5+5+5+5 ran on 1 GPU).',
+    e:'Implementation fix; makes 1- and 2-GPU runs the same method.'},
+  C1:{n:'C1 — Class-balanced replay (declared)',g:'not exemplar-free · reported separately',
+    p:'94 % of bridges never appear again after stage 0. No method that only uses the current images can remind the model of objects that are not in them.',
+    f:'memory = 5 % of earlier-stage images (≥ 20 per old class), rarest class first\nmemory images keep their real old labels',
+    r:'Breaks the exemplar-free rule of YOLO-IOD and STAR-IOD, so it is never used in the STAR-IOD comparison.',
+    e:'Bridge after stage 1: FULL <b>8.7 → 18.1</b> with C1 (joint 16.8). Final AP <b>+2.7 / +4.5</b> (4+4 / 2+2+2+2).'},
+  YIOD:{n:'YOLO-IOD framework (kept)',g:'from the original method (AAAI 2026)',
+    p:'The pipeline we start from: CPR makes pseudo-labels with the old model; a stage teacher learns the new classes alone; the student starts from the old model, trains only selected kernels (IKS) and is distilled from both teachers (CAKD).',
+    f:'stage t:  pseudo-labels (CPR) → stage teacher M^s(t) → student M(t) ← M(t−1) + IKS + CAKD → test on all classes',
+    r:'Detector: YOLO-World-X (open-vocabulary YOLO). We did not design a new architecture; we fixed what failed on tiny aerial objects.',
+    e:'As released, on AI-TOD 4+4: <b>16.6</b> AP (joint 26.9).'}
+};
+let compSel = 'C2';
+function selComp(k){ compSel = k; const c = COMP[k];
+  $('#t4detail').innerHTML = `<h4>${esc(c.n)}</h4><span class="tag">${esc(c.g)}</span><h3 style="margin-top:4px">Problem</h3><p>${c.p}</p><h3>Rule</h3><div class="formula">${esc(c.f)}</div><p>${c.r}</p><h3>Measured</h3><div class="ev">${c.e}</div>`;
+  document.querySelectorAll('.comp').forEach(g=>g.querySelector('rect').setAttribute('stroke-width', g.dataset.k===k?3:1)); }
+(function(){ const W=860,H=380; const box=(x,y,w,h,t,s,fill)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${fill||'#182033'}" stroke="#3a4769"/><text x="${x+w/2}" y="${y+22}" fill="#e8ecf5" font-size="14" font-weight="600" text-anchor="middle">${t}</text>${s?`<text x="${x+w/2}" y="${y+40}" fill="#8d97ad" font-size="12" text-anchor="middle">${s}</text>`:''}`;
+  const chip=(x,y,k,col)=>`<g class="comp" data-k="${k}"><rect x="${x}" y="${y}" width="${k.length>2?92:40}" height="24" rx="12" fill="${col}" fill-opacity=".18" stroke="${col}"/><text x="${x+(k.length>2?46:20)}" y="${y+16}" fill="${col}" font-size="13" font-weight="700" text-anchor="middle">${k==='YIOD'?'YOLO-IOD':k}</text></g>`;
+  const arr=(x1,y1,x2,y2,l)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5d6780" stroke-width="1.6" marker-end="url(#ah)"/>${l?`<text x="${(x1+x2)/2+4}" y="${(y1+y2)/2-6}" fill="#8d97ad" font-size="11.5" text-anchor="middle">${l}</text>`:''}`;
+  const G='#5ea8ff', P='#c18cff', A='#2fd39a', Y='#ffb547', Gr='#8a93a6';
+  let h = `<svg viewBox="0 0 ${W} ${H}" width="100%"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5d6780"/></marker></defs>`;
+  h += box(20,20,200,70,'Old model M(t−1)','knows the old classes');
+  h += box(20,150,200,80,'Stage-t images','labels: new classes only');
+  h += box(20,280,200,70,'Stage teacher Mˢ(t)','learns new classes alone');
+  h += box(330,120,230,140,'Student M(t)','starts from M(t−1)',"#152a24");
+  h += box(650,120,190,140,'Test','on ALL classes so far') + `<text x="745" y="192" fill="#cfd6e6" font-size="12.5" text-anchor="middle">old-class AP → remembering</text><text x="745" y="214" fill="#cfd6e6" font-size="12.5" text-anchor="middle">new-class AP → learning</text><text x="745" y="236" fill="#5d6780" font-size="11.5" text-anchor="middle">M(t) becomes the next old model</text>`;
+  h += arr(220,55,330,150,''); h += `<text x="286" y="70" fill="#8d97ad" font-size="11.5">pseudo-labels</text>`; h += arr(220,190,330,190,''); h += arr(220,315,330,235,'distillation');
+  h += arr(120,90,120,150,''); h += `<text x="128" y="125" fill="#8d97ad" font-size="11.5">labels old objects</text>`;
+  h += arr(560,190,650,190,'');
+  h += chip(226,100,'C2',P); h += chip(340,210,'C3',P); h += chip(386,210,'E1',P); h += chip(432,210,'A1',A); h += chip(478,210,'A2',A); h += chip(340,234,'A6',A);
+  h += chip(240,316,'D1',G); h += chip(386,234,'E0',Gr);
+  h += `<text x="445" y="292" fill="#8d97ad" font-size="12" text-anchor="middle">loss = detection + distillation (CAKD)</text><text x="445" y="308" fill="#8d97ad" font-size="12" text-anchor="middle">only selected kernels train (IKS)</text>`;
+  h += `<rect x="20" y="0" width="0" height="0"/>`;
+  h += `<text x="650" y="40" fill="#8d97ad" font-size="12">Stage 0 (base model):</text>` + chip(650,50,'D2',G) + chip(696,50,'A1',A) + `<text x="650" y="96" fill="#5d6780" font-size="11.5">plus A2, A6 · no old classes yet</text>`;
+  h += chip(650,300,'C1',Y) + `<text x="745" y="317" fill="#8d97ad" font-size="11.5">replay (separate row)</text>`;
+  h += chip(470,20,'YIOD',Gr) + `<text x="470" y="62" fill="#5d6780" font-size="11.5">framework kept</text>`;
+  h += `</svg><div class="legend"><span><i style="background:${A}"></i>learn each stage properly</span><span><i style="background:${G}"></i>strong base model / teacher</span><span><i style="background:${P}"></i>keep old knowledge</span><span><i style="background:${Gr}"></i>fix / framework</span><span><i style="background:${Y}"></i>declared replay</span></div>`;
+  $('#t4diag').innerHTML = h; document.querySelectorAll('.comp').forEach(g=>g.onclick=()=>selComp(g.dataset.k)); selComp('C2'); })();
+const LAD = {
+  'AI-TOD 4+4':      {rows:[['YOLO-IOD (as released)',16.6,0],['A1A2',18.7,1],['A1A2 + C2 C3',19.2,2],['A1A2 + D1 D2',21.9,5],['FULL',22.5,3],['FULL + C1 (replay)',25.2,4]], joint:26.9},
+  'AI-TOD 2+2+2+2':  {rows:[['YOLO-IOD (as released)',14.2,0],['A1A2',16.8,1],['A1A2 + C2 C3',16.7,2],['A1A2 + D1 D2',17.3,5],['FULL',18.1,3],['FULL + C1 (replay)',22.6,4]], joint:26.9},
+  'DIOR-IOD 10+10':  {rows:[['YOLO-IOD (our run)',45.8,0],['A1A2',49.6,1],['A1A2 + C2 C3',50.9,2],['FULL',53.7,3]], joint:61.5, star:48.6},
+  'DIOR-IOD 5+5+5+5':{rows:[['YOLO-IOD (our run)',38.9,0],['A1A2',42.7,1],['A1A2 + C2 C3',46.8,2],['FULL',49.5,3]], joint:61.5, star:36.9}};
+let lad = 'AI-TOD 4+4';
+$('#t4bench').innerHTML = Object.keys(LAD).map(k=>`<button>${k}</button>`).join('');
+document.querySelectorAll('#t4bench button').forEach(b=>b.onclick=()=>{ lad=b.textContent; drawLadder(); });
+function drawLadder(){ document.querySelectorAll('#t4bench button').forEach(b=>b.classList.toggle('on',b.textContent===lad));
+  const L = LAD[lad]; const W=920, lw=200, rh=30, H = L.rows.length*rh+40, xmax = L.joint>50?70:30, plotW=W-lw-70; const X=v=>lw+v/xmax*plotW;
+  let h = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  L.rows.forEach((r,i)=>{ const y=i*rh+6; h += `<text x="${lw-10}" y="${y+15}" fill="#cfd6e6" font-size="13" text-anchor="end">${esc(r[0])}</text><rect x="${lw}" y="${y+3}" width="${X(r[1])-lw}" height="18" rx="3" fill="${MC[r[2]]}"/>`;
+    const d = i ? (r[1]-L.rows[0][1]) : null; h += `<text x="${X(r[1])+6}" y="${y+16}" fill="#e8ecf5" font-size="13" font-weight="700" font-family="Consolas,monospace">${fmt(r[1])}${d!=null?` <tspan fill="#8d97ad" font-weight="400">(+${fmt(d)})</tspan>`:''}</text>`; });
+  const yb = L.rows.length*rh+8;
+  h += `<line x1="${X(L.joint)}" x2="${X(L.joint)}" y1="0" y2="${yb}" stroke="#fff" stroke-dasharray="4 4"/><text x="${X(L.joint)}" y="${yb+14}" fill="#fff" font-size="11.5" text-anchor="middle">joint ${L.joint}</text>`;
+  if(L.star) h += `<line x1="${X(L.star)}" x2="${X(L.star)}" y1="0" y2="${yb}" stroke="#ff5a5a" stroke-width="2"/><text x="${X(L.star)}" y="${yb+28}" fill="#ff8a8a" font-size="11.5" text-anchor="middle">STAR-IOD ${L.star} (published)</text>`;
+  $('#t4ladder').innerHTML = h + '</svg><p class="note">Δ in brackets is relative to YOLO-IOD on the same detector. One run each (±0.6 AP noise on AI-TOD).</p>'; }
+drawLadder();
+
+/* ---------- TAB 5 ---------- */
+(function(){ const R = [
+  ['AI-TOD 4+4',[16.6,22.5,25.2,26.9,null]], ['AI-TOD 2+2+2+2',[14.2,18.1,22.6,26.9,null]],
+  ['DIOR-IOD 10+10',[45.8,53.7,null,61.5,48.6]], ['DIOR-IOD 5+5+5+5',[38.9,49.5,null,61.5,36.9]]];
+  const M = [['YOLO-IOD as released (our run)','#8a93a6'],['FULL (ours, exemplar-free)','#2fd39a'],['FULL + C1 (5 % replay)','#f5b942'],['Joint (upper bound)','#e8ecf5'],['STAR-IOD (published SOTA)','#ff5a5a']];
+  const W=980,H=300,pl=34,pb=40,pt=14, gw=(W-pl)/R.length, bw=26; const Y=v=>pt+(1-v/70)*(H-pt-pb);
+  let h = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for(let v=0;v<=70;v+=10) h += `<line x1="${pl}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1d2538"/><text x="${pl-6}" y="${Y(v)+4}" fill="#5d6780" font-size="11" text-anchor="end">${v}</text>`;
+  R.forEach((r,gi)=>{ const vals = r[1].map((v,i)=>[v,i]).filter(x=>x[0]!=null); const x0 = pl + gi*gw + (gw - vals.length*(bw+6))/2;
+    vals.forEach(([v,i],j)=>{ const x=x0+j*(bw+6); h += `<rect x="${x}" y="${Y(v)}" width="${bw}" height="${Y(0)-Y(v)}" rx="3" fill="${M[i][1]}" ${i===3?'fill-opacity=".25" stroke="#e8ecf5" stroke-dasharray="3 3"':''}><title>${M[i][0]}: ${v}</title></rect><text x="${x+bw/2}" y="${Y(v)-5}" fill="${i===1?'#2fd39a':'#cfd6e6'}" font-size="12" font-weight="${i===1?700:400}" text-anchor="middle" font-family="Consolas,monospace">${v}</text>`; });
+    h += `<text x="${pl+gi*gw+gw/2}" y="${H-14}" fill="#e8ecf5" font-size="13.5" font-weight="600" text-anchor="middle">${r[0]}</text>`; });
+  $('#t5bars').innerHTML = h + '</svg>';
+  $('#t5legend').innerHTML = M.map(m=>`<span><i style="background:${m[1]}"></i>${m[0]}</span>`).join('');
+  let t = '<table><tr><th></th>' + M.map(m=>`<th>${m[0]}</th>`).join('') + '</tr>';
+  R.forEach(r=>{ t += `<tr><td>${r[0]}</td>` + r[1].map((v,i)=>`<td class="${i===1?'hl':''}">${v??'—'}</td>`).join('') + '</tr>'; });
+  $('#t5table').innerHTML = t + '</table><p class="note" style="margin-top:8px">FULL vs YOLO-IOD on the same detector: <b>+5.9</b> / <b>+3.9</b> AP on AI-TOD, <b>+7.9</b> / <b>+10.6</b> AP on DIOR-IOD; FULL is above STAR-IOD by <b>+5.1</b> and <b>+12.6</b>.</p>';
+})();
+
+/* ---------- init ---------- */
+setGallery(0); st2 = 1; renderT2(); setScene(0);
+</script>
+</body>
+</html>

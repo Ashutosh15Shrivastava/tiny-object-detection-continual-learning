@@ -1,0 +1,327 @@
+{
+ "final": [
+  {
+   "setting": "joint",
+   "paper_equivalent": "joint training (upper bound)",
+   "groups": "airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill",
+   "AP": 0.2648,
+   "AP50": 0.5656,
+   "AP75": 0.2028,
+   "AP_vt": 0.0757,
+   "AP_t": 0.2415,
+   "AP_s": 0.3722,
+   "AP_m": 0.5127,
+   "AP_old": null,
+   "AP_new": null,
+   "joint_AP": null,
+   "AbsGap": null,
+   "RelGap_%": null
+  },
+  {
+   "setting": "c4_4",
+   "paper_equivalent": "40+40",
+   "groups": "airplane+bridge+storage tank+ship | swimming pool+vehicle+person+windmill",
+   "AP": 0.1655,
+   "AP50": 0.3581,
+   "AP75": 0.1291,
+   "AP_vt": 0.0289,
+   "AP_t": 0.1422,
+   "AP_s": 0.2759,
+   "AP_m": 0.4064,
+   "AP_old": 0.180925,
+   "AP_new": 0.15,
+   "joint_AP": 0.2648,
+   "AbsGap": 0.09929999999999997,
+   "RelGap_%": 37.49999999999999
+  },
+  {
+   "setting": "c7_1",
+   "paper_equivalent": "70+10",
+   "groups": "airplane+bridge+storage tank+ship+swimming pool+vehicle+windmill | person",
+   "AP": 0.1503,
+   "AP50": 0.3187,
+   "AP75": 0.1153,
+   "AP_vt": 0.0266,
+   "AP_t": 0.1277,
+   "AP_s": 0.2526,
+   "AP_m": 0.4024,
+   "AP_old": 0.16075714285714288,
+   "AP_new": 0.077,
+   "joint_AP": 0.2648,
+   "AbsGap": 0.11449999999999999,
+   "RelGap_%": 43.240181268882175
+  },
+  {
+   "setting": "c2_2_2_2",
+   "paper_equivalent": "20-20",
+   "groups": "airplane+bridge | storage tank+ship | swimming pool+vehicle | person+windmill",
+   "AP": 0.1416,
+   "AP50": 0.3065,
+   "AP75": 0.1094,
+   "AP_vt": 0.0266,
+   "AP_t": 0.1329,
+   "AP_s": 0.2284,
+   "AP_m": 0.3662,
+   "AP_old": 0.17579999999999998,
+   "AP_new": 0.039,
+   "joint_AP": 0.2648,
+   "AbsGap": 0.12319999999999998,
+   "RelGap_%": 46.52567975830815
+  },
+  {
+   "setting": "loco4_4",
+   "paper_equivalent": "LoCo 40+40",
+   "groups": "airplane+bridge+swimming pool+windmill | storage tank+ship+vehicle+person",
+   "AP": 0.1503,
+   "AP50": 0.3246,
+   "AP75": 0.1161,
+   "AP_vt": 0.0489,
+   "AP_t": 0.1553,
+   "AP_s": 0.2333,
+   "AP_m": 0.3603,
+   "AP_old": 0.0077,
+   "AP_new": 0.292925,
+   "joint_AP": 0.2648,
+   "AbsGap": 0.11449999999999999,
+   "RelGap_%": 43.240181268882175
+  },
+  {
+   "setting": "loco2_2_2_2",
+   "paper_equivalent": "LoCo 20-20",
+   "groups": "airplane+windmill | bridge+storage tank | ship+swimming pool | vehicle+person",
+   "AP": 0.1054,
+   "AP50": 0.2391,
+   "AP75": 0.0741,
+   "AP_vt": 0.0205,
+   "AP_t": 0.0955,
+   "AP_s": 0.1955,
+   "AP_m": 0.2934,
+   "AP_old": 0.07471666666666667,
+   "AP_new": 0.19755,
+   "joint_AP": 0.2648,
+   "AbsGap": 0.1594,
+   "RelGap_%": 60.196374622356494
+  }
+ ],
+ "per_stage": [
+  {
+   "setting": "joint",
+   "stage": 0,
+   "classes_learned": "airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill",
+   "AP": 0.2648,
+   "AP50": 0.5656,
+   "AP_base_classes": 0.2647625,
+   "AP_this_stage_classes": 0.2647625
+  },
+  {
+   "setting": "c4_4",
+   "stage": 0,
+   "classes_learned": "airplane+bridge+storage tank+ship",
+   "AP": 0.2375,
+   "AP50": 0.4852,
+   "AP_base_classes": 0.23745,
+   "AP_this_stage_classes": 0.23745
+  },
+  {
+   "setting": "c4_4",
+   "stage": 1,
+   "classes_learned": "airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill",
+   "AP": 0.1655,
+   "AP50": 0.3581,
+   "AP_base_classes": 0.180925,
+   "AP_this_stage_classes": 0.15
+  },
+  {
+   "setting": "c7_1",
+   "stage": 0,
+   "classes_learned": "airplane+bridge+storage tank+ship+swimming pool+vehicle+windmill",
+   "AP": 0.1786,
+   "AP50": 0.3809,
+   "AP_base_classes": 0.1786,
+   "AP_this_stage_classes": 0.1786
+  },
+  {
+   "setting": "c7_1",
+   "stage": 1,
+   "classes_learned": "airplane+bridge+storage tank+ship+swimming pool+vehicle+windmill+person",
+   "AP": 0.1503,
+   "AP50": 0.3187,
+   "AP_base_classes": 0.16075714285714288,
+   "AP_this_stage_classes": 0.077
+  },
+  {
+   "setting": "c2_2_2_2",
+   "stage": 0,
+   "classes_learned": "airplane+bridge",
+   "AP": 0.0183,
+   "AP50": 0.0478,
+   "AP_base_classes": 0.0183,
+   "AP_this_stage_classes": 0.0183
+  },
+  {
+   "setting": "c2_2_2_2",
+   "stage": 1,
+   "classes_learned": "airplane+bridge+storage tank+ship",
+   "AP": 0.2011,
+   "AP50": 0.3925,
+   "AP_base_classes": 0.0154,
+   "AP_this_stage_classes": 0.3869
+  },
+  {
+   "setting": "c2_2_2_2",
+   "stage": 2,
+   "classes_learned": "airplane+bridge+storage tank+ship+swimming pool+vehicle",
+   "AP": 0.1874,
+   "AP50": 0.3987,
+   "AP_base_classes": 0.02285,
+   "AP_this_stage_classes": 0.235
+  },
+  {
+   "setting": "c2_2_2_2",
+   "stage": 3,
+   "classes_learned": "airplane+bridge+storage tank+ship+swimming pool+vehicle+person+windmill",
+   "AP": 0.1416,
+   "AP50": 0.3065,
+   "AP_base_classes": 0.0151,
+   "AP_this_stage_classes": 0.039
+  },
+  {
+   "setting": "loco4_4",
+   "stage": 0,
+   "classes_learned": "airplane+bridge+swimming pool+windmill",
+   "AP": 0.008,
+   "AP50": 0.0202,
+   "AP_base_classes": 0.00795,
+   "AP_this_stage_classes": 0.00795
+  },
+  {
+   "setting": "loco4_4",
+   "stage": 1,
+   "classes_learned": "airplane+bridge+swimming pool+windmill+storage tank+ship+vehicle+person",
+   "AP": 0.1503,
+   "AP50": 0.3246,
+   "AP_base_classes": 0.0077,
+   "AP_this_stage_classes": 0.292925
+  },
+  {
+   "setting": "loco2_2_2_2",
+   "stage": 0,
+   "classes_learned": "airplane+windmill",
+   "AP": 0.023,
+   "AP50": 0.0556,
+   "AP_base_classes": 0.023,
+   "AP_this_stage_classes": 0.023
+  },
+  {
+   "setting": "loco2_2_2_2",
+   "stage": 1,
+   "classes_learned": "airplane+windmill+bridge+storage tank",
+   "AP": 0.0526,
+   "AP50": 0.1051,
+   "AP_base_classes": 0.026250000000000002,
+   "AP_this_stage_classes": 0.07905
+  },
+  {
+   "setting": "loco2_2_2_2",
+   "stage": 2,
+   "classes_learned": "airplane+windmill+bridge+storage tank+ship+swimming pool",
+   "AP": 0.1301,
+   "AP50": 0.2584,
+   "AP_base_classes": 0.0039,
+   "AP_this_stage_classes": 0.27485
+  },
+  {
+   "setting": "loco2_2_2_2",
+   "stage": 3,
+   "classes_learned": "airplane+windmill+bridge+storage tank+ship+swimming pool+vehicle+person",
+   "AP": 0.1054,
+   "AP50": 0.2391,
+   "AP_base_classes": 0.0012,
+   "AP_this_stage_classes": 0.19755
+  }
+ ],
+ "per_class": [
+  {
+   "setting": "joint",
+   "airplane": 0.3217,
+   "bridge": 0.168,
+   "storage tank": 0.4481,
+   "ship": 0.3844,
+   "swimming pool": 0.3143,
+   "vehicle": 0.3351,
+   "person": 0.1259,
+   "windmill": 0.0206
+  },
+  {
+   "setting": "c4_4",
+   "airplane": 0.1691,
+   "bridge": 0.0002,
+   "storage tank": 0.2931,
+   "ship": 0.2613,
+   "swimming pool": 0.1912,
+   "vehicle": 0.298,
+   "person": 0.1,
+   "windmill": 0.0108
+  },
+  {
+   "setting": "c7_1",
+   "airplane": 0.1293,
+   "bridge": 0.0052,
+   "storage tank": 0.3504,
+   "ship": 0.2418,
+   "swimming pool": 0.1416,
+   "vehicle": 0.257,
+   "person": 0.077,
+   "windmill": 0.0
+  },
+  {
+   "setting": "c2_2_2_2",
+   "airplane": 0.0302,
+   "bridge": 0.0,
+   "storage tank": 0.3513,
+   "ship": 0.2438,
+   "swimming pool": 0.1559,
+   "vehicle": 0.2736,
+   "person": 0.078,
+   "windmill": 0.0
+  },
+  {
+   "setting": "loco4_4",
+   "airplane": 0.0308,
+   "bridge": 0.0,
+   "storage tank": 0.4148,
+   "ship": 0.3414,
+   "swimming pool": 0.0,
+   "vehicle": 0.3096,
+   "person": 0.1059,
+   "windmill": 0.0
+  },
+  {
+   "setting": "loco2_2_2_2",
+   "airplane": 0.0024,
+   "bridge": 0.0,
+   "storage tank": 0.1406,
+   "ship": 0.2154,
+   "swimming pool": 0.0899,
+   "vehicle": 0.2946,
+   "person": 0.1005,
+   "windmill": 0.0
+  }
+ ],
+ "loco": [
+  {
+   "conventional": "c4_4",
+   "loco": "loco4_4",
+   "AP_conventional": 0.1655,
+   "AP_loco": 0.1503,
+   "CoGap_%": 9.184290030211491
+  },
+  {
+   "conventional": "c2_2_2_2",
+   "loco": "loco2_2_2_2",
+   "AP_conventional": 0.1416,
+   "AP_loco": 0.1054,
+   "CoGap_%": 25.564971751412436
+  }
+ ]
+}

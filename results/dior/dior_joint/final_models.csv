@@ -1,0 +1,2 @@
+setting,paper_equivalent,groups,AP,AP50,AP75,AP_vt,AP_t,AP_s,AP_m,AP_l,AP_old,AP_new,joint_AP,AbsGap,RelGap_%
+dior_joint,DIOR joint training (upper bound),airplane+airport+bridge+expressway service area+expressway toll station+harbor+overpass+ship+train station+vehicle+baseball field+basketball court+chimney+dam+golf course+ground track field+stadium+storage tank+tennis court+windmill,0.6153,0.818,0.6727,,,0.2427,0.5283,0.7958,,,,,

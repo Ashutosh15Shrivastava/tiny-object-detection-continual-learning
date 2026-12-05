@@ -1,0 +1,13 @@
+# keep Linux line endings for scripts even when the repo is cloned on Windows
+*.sh     text eol=lf
+*.py     text eol=lf
+*.env    text eol=lf
+*.sbatch text eol=lf
+MODELS_REPO text eol=lf
+*.bat    text eol=crlf
+# binary files
+*.pdf  binary
+*.pptx binary
+*.zip  binary
+*.jpg  binary
+*.png  binary

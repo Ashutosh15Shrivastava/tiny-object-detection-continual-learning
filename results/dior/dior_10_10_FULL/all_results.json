@@ -1,0 +1,68 @@
+{
+ "final": [
+  {
+   "setting": "dior_10_10",
+   "paper_equivalent": "STAR-IOD DIOR-IOD 10+10",
+   "groups": "airplane+airport+bridge+expressway service area+expressway toll station+harbor+overpass+ship+train station+vehicle | baseball field+basketball court+chimney+dam+golf course+ground track field+stadium+storage tank+tennis court+windmill",
+   "AP": 0.5373,
+   "AP50": 0.7269,
+   "AP75": 0.5884,
+   "AP_vt": null,
+   "AP_t": null,
+   "AP_s": 0.1738,
+   "AP_m": 0.4589,
+   "AP_l": 0.7158,
+   "AP_old": 0.433,
+   "AP_new": 0.6415700000000001,
+   "joint_AP": 0.6153,
+   "AbsGap": 0.07799999999999996,
+   "RelGap_%": 12.676743052169666
+  }
+ ],
+ "per_stage": [
+  {
+   "setting": "dior_10_10",
+   "stage": 0,
+   "classes_learned": "airplane+airport+bridge+expressway service area+expressway toll station+harbor+overpass+ship+train station+vehicle",
+   "AP": 0.4815,
+   "AP50": 0.6908,
+   "AP_base_classes": 0.48150000000000004,
+   "AP_this_stage_classes": 0.48150000000000004
+  },
+  {
+   "setting": "dior_10_10",
+   "stage": 1,
+   "classes_learned": "airplane+airport+bridge+expressway service area+expressway toll station+harbor+overpass+ship+train station+vehicle+baseball field+basketball court+chimney+dam+golf course+ground track field+stadium+storage tank+tennis court+windmill",
+   "AP": 0.5373,
+   "AP50": 0.7269,
+   "AP_base_classes": 0.433,
+   "AP_this_stage_classes": 0.6415700000000001
+  }
+ ],
+ "per_class": [
+  {
+   "setting": "dior_10_10",
+   "airplane": 0.6044,
+   "airport": 0.5884,
+   "baseball field": 0.6731,
+   "basketball court": 0.8181,
+   "bridge": 0.2038,
+   "chimney": 0.7599,
+   "dam": 0.3772,
+   "expressway service area": 0.52,
+   "expressway toll station": 0.5027,
+   "golf course": 0.6993,
+   "ground track field": 0.6902,
+   "harbor": 0.4406,
+   "overpass": 0.3547,
+   "ship": 0.5074,
+   "stadium": 0.6245,
+   "storage tank": 0.5167,
+   "tennis court": 0.7998,
+   "train station": 0.291,
+   "vehicle": 0.317,
+   "windmill": 0.4569
+  }
+ ],
+ "loco": []
+}

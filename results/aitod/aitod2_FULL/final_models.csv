@@ -1,0 +1,3 @@
+setting,paper_equivalent,groups,AP,AP50,AP75,AP_vt,AP_t,AP_s,AP_m,AP_l,AP_old,AP_new,joint_AP,AbsGap,RelGap_%
+c4_4,40+40,airplane+bridge+storage tank+ship | swimming pool+vehicle+person+windmill,0.2254,0.4822,0.1767,0.0515,0.1926,0.3359,0.4966,,0.269275,0.181425,,,
+c2_2_2_2,20-20,airplane+bridge | storage tank+ship | swimming pool+vehicle | person+windmill,0.1808,0.3873,0.1428,0.0412,0.1639,0.2714,0.4577,,0.22496666666666668,0.048549999999999996,,,

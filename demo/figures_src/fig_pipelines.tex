@@ -1,0 +1,59 @@
+%% ---------- Figure: our pipeline (goes in Section "FULL") ----------
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  stp/.style={draw=black!40, fill=black!2, rounded corners=1.5pt, inner sep=1.8mm, anchor=north west},
+  ours/.style={draw=teal!75!black, fill=teal!6},
+  comp/.style={text=teal!65!black, font=\scriptsize\bfseries},
+  kept/.style={text=black!55, font=\scriptsize\bfseries},
+  >={Stealth[length=2mm]}]
+\node[draw=teal!75!black, fill=teal!6, rounded corners=1.5pt, text width=161.4mm, align=left, inner sep=1.8mm, anchor=north west] (s0) at (0,0)
+  {\textbf{Stage 0, base model $M_0$:} \textcolor{black!55}{\textbf{CPR}} searches unknown objects with the pre-trained YOLO-World; the base model is trained like joint training, all parameters change \textcolor{teal!65!black}{\textbf{(D2)}}, with stage-length warm-up \textcolor{teal!65!black}{\textbf{(A1)}}, repeat-factor sampling \textcolor{teal!65!black}{\textbf{(A2)}} and aerial flips \textcolor{teal!65!black}{\textbf{(A6)}}.};
+\node[stp] (d) at ([yshift=-4mm]s0.south west)
+  {\parbox[t][27mm][t]{25mm}{\raggedright \textbf{1. Data $\mathcal{D}_t$}\\[0.6mm] Images that contain a class of $\mathcal{C}_t$; labels of $\mathcal{C}_t$ only.\\[1mm] \textcolor{teal!65!black}{\textbf{A2}} rare-class sampling\\ \textcolor{teal!65!black}{\textbf{A6}} flips}};
+\node[stp, ours] (p) at ([xshift=5.5mm]d.north east)
+  {\parbox[t][27mm][t]{25mm}{\raggedright \textbf{2. Pseudo-labels}\\[0.6mm] $M_{t-1}$ labels old classes on $\mathcal{D}_t$ \textcolor{black!55}{\textbf{(CPR)}}.\\[1mm] \textcolor{teal!65!black}{\textbf{C2}}: per-class $\tau_c$ from 1-D 2-means of the scores, in $[0.1,0.5]$; one class per object.}};
+\node[stp, ours] (te) at ([xshift=5.5mm]p.north east)
+  {\parbox[t][27mm][t]{25mm}{\raggedright \textbf{3. Stage teacher $M^s_t$}\\[0.6mm] Learns $\mathcal{C}_t$ alone, from YOLO-World.\\[1mm] \textcolor{teal!65!black}{\textbf{D1}}: all parameters train (no IKS).}};
+\node[stp, ours] (st) at ([xshift=5.5mm]te.north east)
+  {\parbox[t][27mm][t]{25mm}{\raggedright \textbf{4. Student $M_t$}\\[0.6mm] Starts from $M_{t-1}$; only 12\,\% of kernels change \textcolor{black!55}{\textbf{(IKS)}}. Learns labels + pseudo-labels; distils from $M_{t-1}$ and $M^s_t$ \textcolor{black!55}{\textbf{(CAKD)}}.\\[1mm] \textcolor{teal!65!black}{\textbf{C3, E0, E1}}}};
+\node[stp] (ev) at ([xshift=5.5mm]st.north east)
+  {\parbox[t][27mm][t]{25mm}{\raggedright \textbf{5. Evaluate, hand over}\\[0.6mm] Test on $\bigcup_{i\le t}\mathcal{C}_i$; $M_t$ becomes the old model of stage $t+1$.}};
+\foreach \a/\b in {d/p, p/te, te/st, st/ev} \draw[->, black!55, thick] (\a.east) -- (\b.west);
+\node[draw=black!40, rounded corners=1.5pt, text width=161.4mm, align=left, inner sep=1.8mm, anchor=north west] at ([yshift=-3.5mm]d.south west)
+  {\textbf{Student loss:} $\mathcal{L}=\mathcal{L}_{det}(\text{labels, pseudo-labels, \textbf{C3} targets})+\tfrac{G}{2}\big[1000\,\mathcal{L}^{cls}_{old}+2\,\mathcal{L}^{box}_{old}+800\,\mathcal{L}^{cls}_{new}+\mathcal{L}^{box}_{new}\big]$, $G$ = number of GPUs (\textbf{E0}); frozen teachers with fixed BatchNorm statistics (\textbf{E1}). No image of an earlier stage is stored.};
+\end{tikzpicture}}
+\caption{Our pipeline (FULL). Stage 0 trains the base model; every later stage $t$ runs steps 1--5. Our components are in teal, components kept from YOLO-IOD in grey. A1, A2 and A6 apply to every training run.}
+\label{fig:ours}
+\end{figure}
+
+%% ---------- Figure: STAR-IOD vs ours (goes in Section "Comparison with published work") ----------
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  b/.style={draw, rounded corners=1.5pt, inner sep=1.8mm, anchor=north west},
+  star/.style={b, draw=orange!55!black, fill=orange!6},
+  our/.style={b, draw=teal!75!black, fill=teal!6},
+  lab/.style={align=left, text width=21mm, anchor=north west, font=\footnotesize\bfseries},
+  >={Stealth[length=2mm]}]
+% STAR-IOD lane
+\node[lab, text=orange!55!black] (l1) at (0,0) {STAR-IOD\\[0.5mm]\normalfont\scriptsize Grounding DINO,\\DETR-style};
+\node[star] (s1) at (24mm,0) {\parbox[t][25mm][t]{31mm}{\raggedright \textbf{Teacher}\\[0.6mm] One frozen teacher: the previous model $M_{t-1}$.}};
+\node[star] (s2) at ([xshift=5mm]s1.north east) {\parbox[t][25mm][t]{31mm}{\raggedright \textbf{Pseudo-labels: CPG}\\[0.6mm] Per class: scores $>0.3$ $\to$ 1-D 2-means $\to$ $\tau_c$ = lowest score of the high cluster. Drop if IoU $\ge 0.7$ with a real box.}};
+\node[star] (s3) at ([xshift=5mm]s2.north east) {\parbox[t][25mm][t]{31mm}{\raggedright \textbf{Distillation}\\[0.6mm] \textbf{STD}: class prototypes per object size + background, KL between inter-class affinities ($\times3$). \textbf{CRD}: logit and box KD on decoder layers.}};
+\node[star] (s4) at ([xshift=5mm]s3.north east) {\parbox[t][25mm][t]{31mm}{\raggedright \textbf{Student training}\\[0.6mm] $\mathcal{L}_{detr}+3\mathcal{L}_{STD}+\mathcal{L}_{CRD}$; no parameter selection described; 25 epochs per task.}};
+% our lane
+\node[lab, text=teal!65!black] (l2) at (0,-30mm) {Ours (FULL)\\[0.5mm]\normalfont\scriptsize YOLO-World-X,\\one-stage};
+\node[our] (o1) at (24mm,-30mm) {\parbox[t][25mm][t]{31mm}{\raggedright \textbf{Teachers}\\[0.6mm] Two frozen teachers: $M_{t-1}$ and the stage teacher $M^s_t$ (all parameters trained, D1).}};
+\node[our] (o2) at ([xshift=5mm]o1.north east) {\parbox[t][25mm][t]{31mm}{\raggedright \textbf{Pseudo-labels: CPR + C2}\\[0.6mm] Per class: scores $\ge0.05$ $\to$ 1-D 2-means $\to$ $\tau_c$ = midpoint of the cluster means, in $[0.1,0.5]$. Drop if IoU $\ge 0.5$; one class per object.}};
+\node[our] (o3) at ([xshift=5mm]o2.north east) {\parbox[t][25mm][t]{31mm}{\raggedright \textbf{Distillation}\\[0.6mm] \textbf{CAKD}: embedding and GIoU KD from both teachers, weighted by teacher confidence (E0, E1). \textbf{C3}: old-model scores as targets on background.}};
+\node[our] (o4) at ([xshift=5mm]o3.north east) {\parbox[t][25mm][t]{31mm}{\raggedright \textbf{Student training}\\[0.6mm] Only 12\,\% of kernels change (IKS); base model fully trained (D2); A1, A2, A6; 20 epochs per stage.}};
+\foreach \a/\b in {s1/s2, s2/s3, s3/s4, o1/o2, o2/o3, o3/o4} \draw[->, black!55, thick] (\a.east) -- (\b.west);
+\end{tikzpicture}}
+\caption{One incremental stage of STAR-IOD~\cite{stariod2026} (top) and of our method (bottom). Both are exemplar-free and follow the same DIOR-IOD protocol. Both choose a pseudo-label threshold per class by one-dimensional 2-means of the previous model's scores, an idea introduced by STAR-IOD's clustering-driven pseudo-label generator (CPG); they differ in the threshold rule, the candidate floor and the overlap test. STAR-IOD keeps old knowledge through feature-topology and response distillation from the previous model; our method distils from two teachers, protects old-class scores on background (C3) and restricts the student's updates (IKS).}
+\label{fig:star}
+\end{figure}

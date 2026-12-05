@@ -1,0 +1,3 @@
+setting,stage,classes_learned,AP,AP50,AP_base_classes,AP_this_stage_classes
+dior_10_10,0,airplane+airport+bridge+expressway service area+expressway toll station+harbor+overpass+ship+train station+vehicle,0.3933,0.5751,0.39325,0.39325
+dior_10_10,1,airplane+airport+bridge+expressway service area+expressway toll station+harbor+overpass+ship+train station+vehicle+baseball field+basketball court+chimney+dam+golf course+ground track field+stadium+storage tank+tennis court+windmill,0.5093,0.6824,0.37373,0.64479

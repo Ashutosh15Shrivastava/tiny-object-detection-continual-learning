@@ -1,0 +1,634 @@
+%% B.Tech Project report, IIT Goa, December 2026.
+%% Written in the Springer Nature LaTeX template format (sn-jnl.cls).
+%% To compile with the real template: open the Springer Nature template on
+%% Overleaf, replace its sn-article.tex and sn-bibliography.bib with these two
+%% files, and compile with pdfLaTeX.
+
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{mathrsfs}
+\usepackage[title]{appendix}
+\usepackage{xcolor}
+\usepackage{textcomp}
+\usepackage{manyfoot}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds}
+\newcommand{\flowcomp}[1]{\textcolor{teal!65!black}{\textbf{#1}}}
+
+\raggedbottom
+
+\begin{document}
+
+\title[Tiny Object Detection with Continual Learning]{Tiny Object Detection with Continual Learning: Extending a Real-Time Incremental Detector and Validating it Against the State of the Art}
+
+\author*[1]{\fnm{Ashutosh} \sur{Shrivastava}}\email{ashutosh.shrivastava.23031@iitgoa.ac.in}
+
+\author[1]{\fnm{Shitala} \sur{Prasad}}
+
+\affil*[1]{\orgdiv{School of Mathematics and Computer Science}, \orgname{Indian Institute of Technology Goa}, \orgaddress{\city{Goa}, \country{India}}}
+
+\abstract{This project studies tiny object detection under continual (incremental) learning: a detector must learn new object classes in stages, using labels for the new classes only, while keeping the classes learned earlier. Tiny objects make this especially hard: they are small, classes are highly imbalanced, and rare old-class objects seldom reappear in later stages. Starting from YOLO-IOD, a recent real-time incremental detector built on YOLO-World and designed on COCO, we run the method unchanged on the tiny-object benchmark AI-TOD-v2 (mean object size 12.8 pixels) and measure where it fails: short stages never complete the learning-rate warm-up, rare classes receive almost no updates, most old-class pseudo-labels are wrong, old-class scores are trained towards background on almost every prediction, and kernel selection prevents the base model from adapting to the new image domain. We introduce one targeted, switchable component for each failure and combine them into an exemplar-free method (FULL). On AI-TOD-v2, FULL raises the final AP of YOLO-IOD from 16.6 to 22.5 (4+4) and from 14.2 to 18.1 (2+2+2+2); a declared 5\,\% replay memory raises these to 25.2 and 22.6. Because no continual-learning results have been published on AI-TOD, we also apply the same method to the aerial DIOR-IOD benchmark under the exact protocol of the current state of the art, STAR-IOD: FULL reaches 53.7 and 49.5 mAP (10+10 and 5+5+5+5) against 48.6 and 36.9. Ablations show which component matters on which data: on tiny objects the strong base model and replay matter most, while old-class protection dominates on DIOR-IOD.}
+
+\keywords{tiny object detection, continual learning, incremental object detection, catastrophic forgetting, remote sensing, knowledge distillation, YOLO-World}
+
+\maketitle
+
+%% ---------------------------------------------------------------------------
+\section{Introduction}\label{sec:intro}
+
+Object detectors are usually trained once on a fixed set of classes. In practice, and especially in remote sensing, new categories of interest keep appearing: new vehicle types, new infrastructure, new monitoring tasks. Retraining a detector on every class each time new labels arrive requires keeping all earlier data and annotating it again for the new classes, which is expensive and sometimes impossible for privacy or storage reasons. \emph{Incremental object detection} (IOD) instead trains the detector in stages: each stage brings images and labels for its new classes only, and after every stage the detector must recognise all classes seen so far.
+
+Neural networks trained this way suffer from \emph{catastrophic forgetting}~\cite{mccloskey1989}: optimising for the new classes overwrites what was learned for the old ones. Detection adds a second difficulty that classification does not have: the images of a new stage also contain unlabelled objects of old classes, and the detector's loss treats them as background. The model is therefore not only allowed to forget, it is actively trained to suppress old classes~\cite{ilod2017,mib2020}.
+
+The aim of this project is IOD for \emph{tiny objects}. Objects in the AI-TOD benchmark~\cite{aitod2021,aitodv2} are on average 12.8 pixels wide, class frequencies differ by orders of magnitude, and rare objects such as bridges often occur only in the images of the stage that introduced them. Tiny objects make every IOD failure worse: a few pixels of localisation error matter, rare classes get few updates, and weak old-model predictions make pseudo-labels unreliable. No continual-learning results have been published on AI-TOD, so on this dataset we measure progress against the baseline method run by ourselves. To compare with published work, we additionally evaluate the same method on DIOR-IOD, the aerial IOD benchmark derived from DIOR~\cite{dior2020} on which GCD~\cite{gcd2025} and the current state of the art, STAR-IOD~\cite{stariod2026}, report results.
+
+This project starts from YOLO-IOD~\cite{yoloiod2026}, a real-time incremental detector built on the open-vocabulary detector YOLO-World~\cite{yoloworld2024} and developed and evaluated on COCO~\cite{coco2014}. Our approach is diagnosis first: we run YOLO-IOD unchanged on the tiny-object dataset AI-TOD-v2, measure where accuracy is lost, and add one component per measured failure, each behind an on/off switch. The contributions are:
+\begin{itemize}
+\item A quantitative diagnosis of a state-of-the-art real-time IOD method on tiny objects, identifying five failure modes with direct evidence from training logs and labels (Section~\ref{sec:diagnosis}).
+\item A set of targeted components: stage-length warm-up, repeat-factor sampling, precision-first pseudo-labels, old-class score protection, a fully trained base model and stage teacher, and three correctness fixes for the distillation (Section~\ref{sec:method}).
+\item On tiny objects (AI-TOD-v2), gains of 5.9 and 3.9 AP over the original method, exemplar-free, and 8.6 and 8.4 AP with a small declared replay memory (Section~\ref{sec:results}).
+\item On DIOR-IOD, results above the published state of the art under the exact STAR-IOD protocol: 53.7 mAP (10+10) and 49.5 mAP (5+5+5+5) against 48.6 and 36.9, with an ablation that attributes the gain to individual components, and an analysis of why different components matter on the two datasets.
+\end{itemize}
+
+%% ---------------------------------------------------------------------------
+\section{Related work}\label{sec:related}
+
+\paragraph{Incremental object detection.} Shmelkov et al.~\cite{ilod2017} introduced IOD with output distillation on Fast R-CNN; Faster ILOD~\cite{fasterilod2020} and ERD~\cite{erd2022} extended distillation to two-stage and one-stage detectors, and CL-DETR~\cite{cldetr2023} to transformers, including a variant with an exemplar memory. Rehearsal with a small memory of earlier samples, as in iCaRL~\cite{icarl2017}, is a strong but not exemplar-free alternative. Parameter-importance regularisation such as EWC~\cite{ewc2017} protects weights that matter for old tasks.
+
+\paragraph{Vision--language and remote-sensing IOD.} GCD~\cite{gcd2025} adapts a vision--language detector to IOD through global alignment and correspondence distillation. STAR-IOD~\cite{stariod2026} targets remote sensing with scale-decoupled topology alignment and a clustering-driven pseudo-label generator on Grounding DINO~\cite{groundingdino2024}, and defines the DIOR-IOD and DOTA-IOD benchmarks. It is the published state of the art we compare against.
+
+\paragraph{Real-time IOD.} YOLO-IOD~\cite{yoloiod2026} brings IOD to the YOLO family through three components: conflict-aware pseudo-label refinement (CPR), importance-based kernel selection (IKS), and cross-stage asymmetric knowledge distillation (CAKD). It is our baseline.
+
+\paragraph{Tiny and imbalanced objects.} AI-TOD~\cite{aitod2021} and AI-TOD-v2~\cite{aitodv2} focus on objects below 32 pixels; the latter introduced the normalized Wasserstein distance (NWD) for tiny-box similarity. For class imbalance, repeat-factor sampling from LVIS~\cite{lvis2019} oversamples images that contain rare classes. Background shift in incremental segmentation was addressed by MiB~\cite{mib2020}, which treats unlabelled pixels as possibly belonging to old classes.
+
+%% ---------------------------------------------------------------------------
+\section{Preliminaries}\label{sec:prelim}
+
+\subsection{Problem formulation}
+The classes are split into disjoint groups $\mathcal{C}_0,\dots,\mathcal{C}_{T-1}$. Stage $t$ trains on the set $\mathcal{D}_t$ of images that contain at least one object of $\mathcal{C}_t$, annotated with the boxes of $\mathcal{C}_t$ only. After stage $t$ the model $M_t$ is evaluated on all classes $\bigcup_{i\le t}\mathcal{C}_i$. We follow the exemplar-free setting: no image or label of an earlier stage is stored, except in one clearly declared variant (C1). We denote a setting by its group sizes, e.g. 4+4 or 5+5+5+5. Joint training on all classes at once gives the upper bound.
+
+\subsection{The detector}
+YOLOv8~\cite{yolov8} predicts, at every location of three feature maps with strides 8, 16 and 32 pixels, a vector of class logits and the distances from the location to the four box edges. For an $800\times800$ input this gives $13{,}125$ prior points. A task-aligned assigner~\cite{tood2021} selects, for every ground-truth box, the ten candidate points with the highest alignment
+\begin{equation}
+t = s^{\alpha}\, u^{\beta},\qquad \alpha=0.5,\ \beta=6,
+\label{eq:tal}
+\end{equation}
+where $s$ is the predicted probability of the box's class and $u$ the IoU between predicted and ground-truth box. The product requires both quantities to be large; the exponent $\beta$ makes the selection highly sensitive to localisation. The training loss is
+\begin{equation}
+\mathcal{L}_{det} = 0.5\,\mathcal{L}_{BCE} + 7.5\,\mathcal{L}_{CIoU} + 0.375\,\mathcal{L}_{DFL},
+\label{eq:det}
+\end{equation}
+with binary cross-entropy on soft classification targets, the complete-IoU loss~\cite{ciou2020} for box geometry, and the distribution focal loss~\cite{gfl2020}, which models each box edge as a distribution over 16 bins. Binary cross-entropy assigns the target $y=0$ to every class channel of every prior point not assigned to an object of that class; this is the mechanism of background shift in IOD.
+
+\subsection{YOLO-World}
+YOLO-World~\cite{yoloworld2024} replaces the fixed classifier of YOLOv8 by text embeddings from a CLIP~\cite{clip2021} text encoder. Each prior point $k$ produces a region embedding $e_k$, and the logit for class $j$ is
+\begin{equation}
+z_{k,j} = \alpha\,\cos\!\left(e_k, w_j\right) + \beta,
+\end{equation}
+where $w_j$ is the text embedding of the class name and $\alpha,\beta$ are learned. Adding a class therefore means adding a text embedding, not a randomly initialised classifier row, which makes YOLO-World a natural basis for IOD. During training the list of class names is shuffled per image, so a logit channel is identified by its class name rather than by its index.
+
+\subsection{YOLO-IOD}
+For stage $t\ge1$, YOLO-IOD~\cite{yoloiod2026} performs the steps shown in Figure~\ref{fig:pipeline}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=4mm, box/.style={draw, rounded corners=1pt, align=center, minimum height=11mm, text width=27mm, font=\small}, >={Stealth[length=2mm]}]
+\node[box] (ps) {Pseudo-labels\\$M_{t-1}$ labels old\\classes on $\mathcal{D}_t$};
+\node[box, right=of ps] (te) {Stage teacher $M^s_t$\\trained on $\mathcal{C}_t$\\from YOLO-World};
+\node[box, right=of te] (st) {Student $M_t$\\starts from $M_{t-1}$;\\IKS + CAKD};
+\node[box, right=of st] (ev) {Evaluation on\\$\bigcup_{i\le t}\mathcal{C}_i$};
+\draw[->] (ps) -- (te); \draw[->] (te) -- (st); \draw[->] (st) -- (ev);
+\end{tikzpicture}
+\caption{One incremental stage of YOLO-IOD. The student is initialised from the previous model and distils from two frozen teachers, the previous model and the stage teacher. Stage 0 trains the base model $M_0$ after an unknown-object search (CPR).}
+\label{fig:pipeline}
+\end{figure}
+
+\paragraph{CPR.} The previous model labels old classes on the new images; a detection is kept if its score exceeds $0.1$ and its IoU with every ground-truth box is below $0.5$. The score is kept and scales the classification target of the assigned points, so uncertain pseudo-labels produce soft targets. In the base stage, the pre-trained YOLO-World also searches for objects of a general 270-word vocabulary; their names are clustered by frequency-weighted $k$-means on CLIP text features into 30 ``unknown'' classes that the base model learns, so that future-class objects are not trained as background.
+
+\paragraph{IKS.} Before training, one pass over the stage's data accumulates the absolute gradient of every convolution weight. The importance of a kernel slice is its mean absolute gradient, a layer's weight $w_l$ is its mean importance divided by the mean over all layers, and layer $l$ trains its top
+\begin{equation}
+n_l = \left\lfloor \min\!\left(w_l K,\ 0.8\right) N_l \right\rfloor
+\end{equation}
+slices, with $K=0.20$ in the base stage and $K=0.12$ in incremental stages. After every optimiser step the unselected weights are reset, $\theta \leftarrow m\odot\theta + (1-m)\odot\theta_{start}$. One-dimensional parameters (normalisation and biases), the stem and the contrastive head are never selected.
+
+\paragraph{CAKD.} The student's neck features are standardised and rescaled to the teacher's per-channel statistics, then passed through the teacher's head. With $\hat e$ denoting L2-normalised region embeddings and $w_p=\max_j \sigma(z^{T}_{p,j})$ the teacher's highest class probability at point $p$,
+\begin{align}
+\mathcal{L}^{cls}_{kd} &= \sum_p w_p\,\tfrac{1}{D}\big\lVert \hat e^{T}_p - \hat e^{S}_p\big\rVert_2^2, &
+\mathcal{L}^{box}_{kd} &= \sum_{p:\,w_p>0.1} w_p \left(1-\mathrm{GIoU}\big(B^T_p,B^S_p\big)\right),
+\end{align}
+and the total loss is $\mathcal{L}_{det} + 1000\,\mathcal{L}^{cls}_{old} + 2\,\mathcal{L}^{box}_{old} + 800\,\mathcal{L}^{cls}_{new} + \mathcal{L}^{box}_{new}$. The weight $w_p$ concentrates distillation where the teacher detects an object.
+
+%% ---------------------------------------------------------------------------
+\section{Diagnosis of the baseline on tiny objects}\label{sec:diagnosis}
+
+We first ran YOLO-IOD as released on AI-TOD-v2 (YOLO-World-X, $800\times800$ input, 20 epochs per stage, two A100 GPUs). Table~\ref{tab:v1} shows the result: on 4+4 the incremental model loses 37.5\,\% of the joint AP, on 2+2+2+2 46.5\,\%. Bridge and windmill stay between 0.0 and 1.1 AP in every incremental model.
+
+\begin{table}[t]
+\caption{YOLO-IOD as released on AI-TOD-v2 (AP in \%, maxDets 1500). Old/New: classes of the first stages / of the last stage.}
+\label{tab:v1}
+\centering
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Setting & AP & AP$_{50}$ & Old & New & Gap to joint \\
+\midrule
+Joint & 26.5 & 56.6 & -- & -- & -- \\
+4+4 & 16.6 & 35.8 & 18.1 & 15.0 & 9.9 \\
+2+2+2+2 & 14.2 & 30.6 & 17.6 & 3.9 & 12.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Inspecting logs, labels and code gave the findings in Table~\ref{tab:findings}. Two observations are central. First, in the 4+4 stage-1 training images only 35 of 603 bridges (5.8\,\%) and 336 of 666 airplanes appear: most old objects are never seen again. Second, because AI-TOD labels every class, the real old-class objects in the stage-1 images bound the precision of the pseudo-labels: 11,897 ship pseudo-labels were kept for 1,943 real ships (precision at most 16\,\%), and similarly at most 27\,\% for airplane and 39\,\% for storage tank.
+
+\begin{table}[t]
+\caption{Measured failure modes of the baseline and the component that addresses each.}
+\label{tab:findings}
+\centering
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.60\linewidth}>{\raggedright\arraybackslash}p{0.20\linewidth}l@{}}
+\toprule
+Finding & Failure type & Fix \\
+\midrule
+Warm-up lasts $\max(3\text{ epochs},2000)$ iterations; the first 2+2+2+2 stage has 220 iterations and peaks near 3\,\% of the set learning rate & weak stage learning & A1 \\
+Vehicles are $\approx$88\,\% of objects; windmill occurs in 0.3\,\% of stage-1 images & weak stage learning & A2 \\
+Old-class pseudo-label precision at most 16--39\,\% & background shift & C2 \\
+Old-class channels receive target 0 on almost every point; distillation acts only where the old model fires & background shift & C3 \\
+Base model 23.5 AP vs.\ $\approx$33 for joint training on the same classes; IKS never trains normalisation, biases, stem or head & weak start & D1, D2 \\
+94\,\% of bridges never reappear after stage 0 & forgetting & C1 (declared) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ---------------------------------------------------------------------------
+\section{Method}\label{sec:method}
+
+Every component below is a switch; with all switches off the code reproduces the released YOLO-IOD exactly, which we verified by comparing the generated training configurations.
+
+\subsection{A1: stage-length warm-up}
+During warm-up the learning rate rises linearly, $\mathrm{lr}(i)=\tfrac{i}{W}\mathrm{lr}_{set}$. The released schedule uses $W=\max(3N_e,2000)$ with $N_e$ iterations per epoch, a floor designed for COCO-sized~\cite{coco2014} stages. A stage with fewer than $W$ iterations never reaches the set learning rate. We cap the warm-up at the share of the stage that the schedule itself uses for long stages:
+\begin{equation}
+W' = \min\!\big(W,\ \mathrm{round}(0.15\cdot E\cdot N_e)\big),\qquad E=20.
+\end{equation}
+Since $3/20=0.15$, long stages keep exactly the original warm-up; the first 2+2+2+2 stage changes from $W=2000$ to $W'=33$ iterations.
+
+\subsection{A2: repeat-factor sampling}
+Following LVIS~\cite{lvis2019}, per stage and from ground truth only, let $f_c$ be the fraction of the stage's images that contain class $c$. Each image is repeated per epoch according to
+\begin{equation}
+r_c=\max\!\Big(1,\sqrt{\tau/f_c}\Big),\qquad r_i=\min\!\Big(\max_{c\in i} r_c,\ 4\Big),\qquad \tau=0.2,
+\end{equation}
+with the fractional part drawn once with a fixed seed. The square root and the cap limit over-fitting to few images. In the 4+4 stage 1, windmill ($f=0.003$) reaches the cap of 4 and swimming pool ($f=0.025$) $2.83$. A1 and A2 together form our reference model, denoted A1A2.
+
+\subsection{C2: precision-first pseudo-labels}
+For each old class $c$, the previous model's candidate scores ($\ge 0.05$, not overlapping ground truth) are split into two clusters by one-dimensional $k$-means, and the threshold is the midpoint of the cluster means:
+\begin{equation}
+\tau_c=\mathrm{clip}\!\left(\tfrac{1}{2}(\mu_{low}+\mu_{high}),\ 0.1,\ 0.5\right).
+\end{equation}
+The floor equals the original threshold, so C2 never keeps more labels; no ground truth is used. A class-agnostic non-maximum suppression (IoU $>0.65$) then keeps one old class per object, because the detector scores classes independently. On AI-TOD 4+4 the thresholds were 0.45 (airplane), 0.22 (bridge), 0.39 (storage tank) and 0.41 (ship), and the kept pseudo-labels dropped from 1,831/31/3,199/5,127 to 610/13/1,346/1,574 for 336/35/1,386/1,943 real objects. The idea of a per-class threshold from one-dimensional 2-means of the previous model's scores was introduced by the clustering-driven pseudo-label generator (CPG) of STAR-IOD~\cite{stariod2026}, which keeps candidates above $0.3$ and takes the lowest score of the high-confidence cluster; C2 differs in the rule (midpoint of the cluster means, bounded to $[0.1,0.5]$), the candidate floor ($0.05$) and the class-agnostic suppression, and applies it to YOLO-World scores of tiny objects (Figures~\ref{fig:star} and~\ref{fig:flowpseudo}).
+
+\subsection{C3: old-class score protection}
+In the student's classification loss, the target of an old-class channel on a point that is not assigned to any object becomes the previous model's probability at the same point:
+\begin{equation}
+y_{a,c}=\begin{cases}
+\hat t_{a,c} & \text{if } a \text{ is a positive of } c,\\
+\sigma\!\big(z^{old}_{a,c}\big) & \text{if } c \text{ is old and } a \text{ is unassigned},\\
+0 & \text{otherwise.}
+\end{cases}
+\end{equation}
+Since binary cross-entropy is minimised at $p=y$, the student reproduces the old model's score map for old classes, including low scores, instead of being pushed to zero on about $2\times10^5$ points per batch. Points assigned to any object keep target 0 for other classes, so a new-class object does not inherit the old model's confusion. Old-model scores are mapped to the student's shuffled channels by class name. C3 applies the background-shift correction of MiB~\cite{mib2020} to detection as dense score distillation~\cite{fasterilod2020,erd2022} inside the existing loss.
+
+\subsection{D1 and D2: a strong base model and stage teacher}
+IKS protects previous task knowledge, but the base stage has none, and the stage teacher is discarded after its stage. D1 trains the stage teacher without IKS (and uses the released ratio 0.8 for the base stage); D2 trains the base stage like joint training, so that normalisation, biases, stem and contrastive head can adapt to aerial imagery. The student keeps IKS at 12\,\%. A stronger base has more to lose in later stages, so D1 and D2 are always combined with C2 and C3.
+
+\subsection{Correctness fixes: E0, E1 and A6}
+\textbf{E0.} With data-parallel training, the detection losses are multiplied by the number of GPUs to undo gradient averaging, while the distillation losses are not, so the ratio of distillation to detection scales as $1/\#\text{GPUs}$. E0 multiplies the distillation losses by $\#\text{GPUs}/2$, which is the identity on two GPUs and gives one-GPU runs the same balance. \textbf{E1.} The training loop switches every normalisation layer, including those of the frozen teachers, back to training mode each epoch, so teachers normalised with batch statistics and drifted. E1 keeps the teachers' normalisation layers in evaluation mode; on a test batch, the overlap of the teacher's 1,000 most confident points between the two modes was only 7--26\,\%. \textbf{A6.} Aerial images have no canonical orientation; we flip horizontally, vertically or both with probability 0.25 each.
+
+\subsection{Declared variants: C1 and C4}
+\textbf{C1 (replay)} keeps $\lceil 0.05\,|\mathcal{P}|\rceil$ images of the pool $\mathcal{P}$ of earlier training images not in $\mathcal{D}_t$, raised so that each old class has at least 20 images, filled rarest class first; memory images keep their ground truth, and their new-class objects are labelled by the stage teacher. C1 stores images and is therefore not exemplar-free; it is never compared with exemplar-free methods. \textbf{C4 (weight interpolation)} evaluates $\theta_\alpha=\alpha\theta_{old}+(1-\alpha)\theta_{new}$ for $\alpha\in\{0.2,0.4\}$~\cite{wiseft2022}; because $\alpha$ is chosen on the evaluation set, C4 is reported only as a separate row.
+
+\subsection{FULL}
+The headline method is FULL = A1 + A2 + D1 + D2 + C2 + C3 + E1 + A6 (with E0 on in every run). It is exemplar-free. A1, A2 and A6 improve learning within each stage, D1 and D2 provide a strong start, and C2, C3 and E1 preserve it. Figure~\ref{fig:ours} shows one stage of FULL and where each component acts. Figures~\ref{fig:flowrun} and~\ref{fig:flowstep} show the same method as flowcharts: a complete training run, and one training step of the student.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  stp/.style={inner sep=1.8mm, anchor=north west},
+  frm/.style={draw=black!40, fill=black!2, rounded corners=1.5pt},
+  frmo/.style={draw=teal!75!black, fill=teal!6, rounded corners=1.5pt},
+  >={Stealth[length=2mm]}]
+\node[draw=teal!75!black, fill=teal!6, rounded corners=1.5pt, text width=161.4mm, align=left, inner sep=1.8mm, anchor=north west] (s0) at (0,0)
+  {\textbf{Stage 0, base model $M_0$:} \textcolor{black!55}{\textbf{CPR}} searches unknown objects with the pre-trained YOLO-World; the base model is trained like joint training, all parameters change \textcolor{teal!65!black}{\textbf{(D2)}}, with stage-length warm-up \textcolor{teal!65!black}{\textbf{(A1)}}, repeat-factor sampling \textcolor{teal!65!black}{\textbf{(A2)}} and aerial flips \textcolor{teal!65!black}{\textbf{(A6)}}.};
+\node[stp] (d) at ([yshift=-4mm]s0.south west)
+  {\parbox[t]{25mm}{\raggedright \textbf{1. Data $\mathcal{D}_t$}\\[0.6mm] Images that contain a class of $\mathcal{C}_t$; labels of $\mathcal{C}_t$ only.\\[1mm] \textcolor{teal!65!black}{\textbf{A2}} rare-class sampling\\ \textcolor{teal!65!black}{\textbf{A6}} flips}};
+\node[stp] (p) at ([xshift=5.5mm]d.north east)
+  {\parbox[t]{25mm}{\raggedright \textbf{2. Pseudo-labels}\\[0.6mm] $M_{t-1}$ labels old classes on $\mathcal{D}_t$ \textcolor{black!55}{\textbf{(CPR)}}.\\[1mm] \textcolor{teal!65!black}{\textbf{C2}}: per-class $\tau_c$ from 1-D 2-means of the scores, in $[0.1,0.5]$; one class per object.}};
+\node[stp] (te) at ([xshift=5.5mm]p.north east)
+  {\parbox[t]{25mm}{\raggedright \textbf{3. Stage teacher $M^s_t$}\\[0.6mm] Learns $\mathcal{C}_t$ alone, from YOLO-World.\\[1mm] \textcolor{teal!65!black}{\textbf{D1}}: all parameters train (no IKS).}};
+\node[stp] (st) at ([xshift=5.5mm]te.north east)
+  {\parbox[t]{25mm}{\raggedright \textbf{4. Student $M_t$}\\[0.6mm] Starts from $M_{t-1}$; only 12\,\% of kernels change \textcolor{black!55}{\textbf{(IKS)}}. Learns labels + pseudo-labels; distils from $M_{t-1}$ and $M^s_t$ \textcolor{black!55}{\textbf{(CAKD)}}.\\[1mm] \textcolor{teal!65!black}{\textbf{C3, E0, E1}}}};
+\node[stp] (ev) at ([xshift=5.5mm]st.north east)
+  {\parbox[t]{25mm}{\raggedright \textbf{5. Evaluate, hand over}\\[0.6mm] Test on $\bigcup_{i\le t}\mathcal{C}_i$; $M_t$ becomes the old model of stage $t+1$.}};
+\node[fit=(d)(p)(te)(st)(ev), inner sep=0pt] (row) {};
+\begin{pgfonlayer}{background}
+\foreach \n/\f in {d/frm, p/frmo, te/frmo, st/frmo, ev/frm} \draw[\f] (\n.north west) rectangle (\n.east |- row.south);
+\end{pgfonlayer}
+\foreach \a/\b in {d/p, p/te, te/st, st/ev} \draw[->, black!55, thick] ([yshift=-9mm]\a.north east) -- ([yshift=-9mm]\b.north west);
+\node[draw=black!40, rounded corners=1.5pt, text width=161.4mm, align=left, inner sep=1.8mm, anchor=north west] at ([yshift=-3.5mm]row.south -| d.west)
+  {\textbf{Student loss:} $\mathcal{L}=\mathcal{L}_{det}(\text{labels, pseudo-labels, \textbf{C3} targets})+\tfrac{G}{2}\big[1000\,\mathcal{L}^{cls}_{old}+2\,\mathcal{L}^{box}_{old}+800\,\mathcal{L}^{cls}_{new}+\mathcal{L}^{box}_{new}\big]$, $G$ = number of GPUs (\textbf{E0}); frozen teachers with fixed BatchNorm statistics (\textbf{E1}). No image of an earlier stage is stored.};
+\end{tikzpicture}}
+\caption{Our pipeline (FULL). Stage 0 trains the base model; every later stage $t$ runs steps 1--5. Our components are in teal, components kept from YOLO-IOD in grey. A1, A2 and A6 apply to every training run.}
+\label{fig:ours}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[every node/.append style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}}, x=1mm, y=1mm, font=\scriptsize, >={Stealth[length=2mm]},
+  base/.style={draw=black!40, fill=black!2, rounded corners=1.5pt, align=center, text width=25mm, minimum height=15mm, inner sep=1mm},
+  ours/.style={base, draw=teal!75!black, fill=teal!6},
+  term/.style={draw=teal!75!black, fill=white, rounded corners=3.5mm, align=center, text width=20mm, minimum height=9mm, inner sep=1mm},
+  dec/.style={diamond, draw=black!70, fill=white, aspect=1.4, align=center, inner sep=0.4mm, font=\scriptsize\bfseries},
+  lane/.style={anchor=west, align=left, text=teal!65!black},
+  ar/.style={->, black!55, thick},
+  lab/.style={font=\scriptsize\bfseries, text=black!60}]
+\node[lane] at (0,0) {\textbf{Stage 0}\\\textcolor{black!60}{once}};
+\node[lane] at (0,-30) {\textbf{Stage $t$}\\\textcolor{black!60}{$t\ge1$}};
+\node[term] (start) at (31,0) {\textbf{Start}\\classes split into stages};
+\node[base] (cpr) at (61,0) {\textbf{CPR}\\pre-trained YOLO-World labels unknown objects};
+\node[ours] (m0) at (91,0) {\textbf{Train base model $M_0$}\\first classes + unknowns, all parameters\\\flowcomp{D2 A1 A2 A6}};
+\node[base] (e0) at (121,0) {\textbf{Evaluate $M_0$}\\on the stage-0 classes};
+\node[term] (end) at (181,0) {\textbf{End}\\final model $M_T$};
+\node[ours] (pl) at (31,-30) {\textbf{Pseudo-labels}\\$M_{t-1}$ labels old classes on the new images\\\flowcomp{C2}};
+\node[ours] (te) at (61,-30) {\textbf{Train stage teacher $M^s_t$}\\new classes only, all parameters\\\flowcomp{D1 A1 A2 A6}};
+\node[base] (mg) at (91,-30) {\textbf{Merge weights}\\student $\leftarrow M_{t-1}$; frozen $M_{t-1}$ and $M^s_t$};
+\node[ours] (st) at (121,-30) {\textbf{Train student $M_t$}\\IKS pass, then 20 epochs with CAKD\\\flowcomp{C3 E0 E1 A1 A2 A6}};
+\node[base] (ev) at (151,-30) {\textbf{Evaluate $M_t$}\\on all classes seen so far};
+\node[dec] (d) at (181,-30) {Last\\stage?};
+\foreach \a/\b in {start/cpr, cpr/m0, m0/e0, pl/te, te/mg, mg/st, st/ev, ev/d} \draw[ar] (\a) -- (\b);
+\draw[ar] (e0.south) -- (121,-15) -| (pl.north);
+\node[lab, anchor=south west] at (32,-15) {$t=1$};
+\draw[ar] (d.north) -- node[lab, right] {yes} (end.south);
+\draw[ar] (d.south) -- (181,-48) -| (pl.south);
+\node[lab, anchor=south] at (106,-48) {no: $t\leftarrow t+1$; $M_t$ becomes the old model};
+\end{tikzpicture}}
+\caption{Flowchart of one complete training run. Stage 0 is run once; stages $t=1,\dots,T$ repeat the lower row. Teal boxes are steps where one of our components acts (named in the box); grey boxes are kept from YOLO-IOD. Every step is resumable.}
+\label{fig:flowrun}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[every node/.append style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}}, x=1mm, y=1mm, font=\scriptsize, >={Stealth[length=2mm]},
+  base/.style={draw=black!40, fill=black!2, rounded corners=1.5pt, align=center, minimum height=15mm, inner sep=1mm},
+  ours/.style={base, draw=teal!75!black, fill=teal!6},
+  io/.style={base, draw=black!70, fill=white},
+  ar/.style={->, black!55, thick},
+  lab/.style={font=\scriptsize\bfseries, text=black!60}]
+\node[io, text width=18mm] (b) at (12,-21) {\textbf{Batch}\\stage-$t$ images, labels + pseudo-labels};
+\node[base, text width=22mm] (bb) at (42,0) {\textbf{Student backbone + neck}\\image features};
+\node[base, text width=28mm] (h0) at (77,0) {\textbf{Student head}\\predictions for all classes};
+\node[ours, text width=28mm] (h1) at (77,-21) {\textbf{Old model's head}\\frozen $M_{t-1}$, on the student's features\\\flowcomp{E1}};
+\node[ours, text width=28mm] (h2) at (77,-42) {\textbf{Stage teacher's head}\\frozen $M^s_t$, on the student's features\\\flowcomp{E1}};
+\node[ours, text width=32mm] (l0) at (117,0) {\textbf{Detection loss $\mathcal{L}_{det}$}\\labels + pseudo-labels; old-model scores on background\\\flowcomp{C3}};
+\node[base, text width=32mm] (l1) at (117,-21) {\textbf{KD old}\\$1000\,\mathcal{L}^{cls}+2\,\mathcal{L}^{box}$, weighted by the old model's top score};
+\node[base, text width=32mm] (l2) at (117,-42) {\textbf{KD new}\\$800\,\mathcal{L}^{cls}+\mathcal{L}^{box}$};
+\node[ours, text width=20mm] (tot) at (154,-21) {\textbf{Total loss}\\$\mathcal{L}_{det}+\tfrac{G}{2}\,\mathrm{KD}$\\\flowcomp{E0}};
+\node[base, text width=20mm] (up) at (182,-21) {\textbf{Update (IKS)}\\only the selected 12\,\% of kernels change};
+\draw[ar] (b.north) |- (bb.west);
+\draw[ar] (bb) -- (h0);
+\draw[ar] (58,0) |- (h1.west);
+\draw[ar] (58,0) |- (h2.west);
+\node[text width=24mm, align=center, text=black!60, anchor=north] at (42,-10) {features rescaled to each teacher's statistics};
+\foreach \i in {0,1,2} \draw[ar] (h\i) -- (l\i);
+\draw[ar] (l0.east) -| (tot.north);
+\draw[ar] (l1) -- (tot);
+\draw[ar] (l2.east) -| (tot.south);
+\draw[ar] (tot) -- (up);
+\draw[ar] (up.south) -- (182,-57) -| (b.south);
+\node[lab, anchor=south] at (100,-57) {next batch};
+\end{tikzpicture}}
+\caption{Flowchart of one training step of the student $M_t$. The teachers are frozen and their normalisation layers keep their stored statistics (E1). Each KD term passes the student's features through a teacher's head and compares the result with that teacher's output on its own features. $G$ is the number of GPUs (E0). Teal: our components; grey: kept from YOLO-IOD.}
+\label{fig:flowstep}
+\end{figure}
+
+%% ---------------------------------------------------------------------------
+\section{Experimental setup}\label{sec:setup}
+
+\paragraph{Datasets.} AI-TOD-v2~\cite{aitodv2}: eight classes, $800\times800$ images, mean object size 12.8 pixels; we train on the 11,214 training images and evaluate on the 2,804 validation images, with up to 1,500 detections per image. The 4+4 groups are \{airplane, bridge, storage tank, ship\} and \{swimming pool, vehicle, person, windmill\}; 2+2+2+2 splits the same order into pairs. DIOR-IOD~\cite{stariod2026}: the 20 classes of DIOR~\cite{dior2020} with STAR-IOD's class order, splits and test set (11,738 images); before training we verified that all 40 per-class training and test instance counts equal those reported by STAR-IOD.
+
+\paragraph{Protocol and metric.} Each stage trains on all images containing one of its classes with that stage's labels only. We report COCO mAP over IoU thresholds 0.50:0.05:0.95 on all classes after the last stage (100 detections per image on DIOR-IOD), plus AP on old and new classes. Every stage starts from the last epoch of the previous one; no checkpoint is selected on test data.
+
+\paragraph{Implementation.} YOLO-World-X, $800\times800$ input, 20 epochs per stage with mosaic disabled for the last 10, AdamW~\cite{adamw2019} with learning rate $2\times10^{-4}$ (backbone $\times0.1$, text encoder $\times0.01$) and weight decay 0.05, effective batch 64 (48 for the student), exponential moving average of weights for evaluation. Experiments ran on the IIT Goa DGX A100 with two GPUs per run; the DIOR 5+5+5+5 runs used one GPU with gradient accumulation giving the same effective batch. Runs compared within a table always use the same number of GPUs. Each configuration was run once; repeated identical runs differed by about $\pm0.6$ AP.
+
+%% ---------------------------------------------------------------------------
+\section{Results}\label{sec:results}
+
+\subsection{Tiny objects: AI-TOD-v2}
+Table~\ref{tab:aitod} reports the main target of the project, the tiny-object benchmark. As no continual-learning results are published on AI-TOD-v2, the reference is YOLO-IOD as released, run by us with the same settings. FULL improves the released method by 5.9 AP (4+4) and 3.9 AP (2+2+2+2). Here, D1 and D2 provide most of the exemplar-free gain, while C2 and C3 alone add little ($+0.5$ and $-0.1$, within noise). The declared replay variant gives the largest single improvement: FULL + C1 reaches 25.2 AP on 4+4, 93.7\,\% of joint training, and 22.6 on 2+2+2+2. Weight interpolation adds only 0.2--0.5 AP.
+
+\begin{table}[t]
+\caption{AI-TOD-v2 (AP, \%, two GPUs). C1 is not exemplar-free. Joint training: 26.9.}
+\label{tab:aitod}
+\centering
+\begin{tabular}{@{}lccc|cc@{}}
+\toprule
+ & \multicolumn{3}{c|}{4+4} & \multicolumn{2}{c}{2+2+2+2} \\
+Model & AP & Old & New & AP & Old \\
+\midrule
+YOLO-IOD as released & 16.6 & 18.1 & 15.0 & 14.2 & 17.6 \\
+A1A2 & 18.7 & 19.9 & 17.4 & 16.8 & 20.5 \\
+A1A2 + C2 C3 & 19.2 & 21.0 & 17.3 & 16.7 & 20.5 \\
+A1A2 + D1 D2 & 21.9 & 25.8 & 17.9 & 17.3 & 21.3 \\
+\textbf{FULL} & \textbf{22.5} & 26.9 & 18.1 & \textbf{18.1} & 22.5 \\
+FULL + C4 ($\alpha=0.2$) & 23.0 & -- & -- & 18.3 & -- \\
+\midrule
+A1A2 + C1 & 22.5 & 27.2 & 17.7 & 21.0 & 26.0 \\
+FULL + C1 & 25.2 & 32.3 & 18.1 & 22.6 & 28.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Per class (4+4), the gain is concentrated in the old classes: airplane rises from 19.2 (A1A2) to 28.8 (FULL) and 34.7 (FULL + C1), bridge from 0.3 to 8.7 and 18.1, against 32.2 and 16.8 in joint training. Person and windmill remain low even in joint training (12.6 and 2.1 AP): very small and rare objects, a limit of the data rather than of the incremental method. This also explains the low new-class AP of 2+2+2+2, whose last stage consists of exactly these two classes.
+
+\subsection{Comparison with published work: DIOR-IOD}
+To compare with published continual-learning methods, we apply the same method, without changes, to DIOR-IOD. Figure~\ref{fig:star} contrasts one incremental stage of STAR-IOD with ours: the protocol is identical, while the detector and the mechanisms that keep old knowledge differ. Figure~\ref{fig:flowstar} details one STAR-IOD task as a flowchart, and Figure~\ref{fig:flowpseudo} compares, decision by decision, how the two methods make pseudo-labels. Table~\ref{tab:sota} compares FULL with published methods under the STAR-IOD protocol. FULL improves on STAR-IOD by 5.1 mAP (10.5\,\% relative) on 10+10 and by 12.6 mAP (34.1\,\% relative) on 5+5+5+5. Our YOLO-IOD baseline on the same detector is already competitive (45.8 and 38.9), so part of the margin comes from the detector; FULL adds 7.9 and 10.6 mAP on top of it.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  bx/.style={inner sep=1.8mm, anchor=north west},
+  fs/.style={draw=orange!55!black, fill=orange!6, rounded corners=1.5pt},
+  fo/.style={draw=teal!75!black, fill=teal!6, rounded corners=1.5pt},
+  lab/.style={align=left, text width=21mm, anchor=north west, font=\footnotesize\bfseries},
+  >={Stealth[length=2mm]}]
+\coordinate (lx) at (0,0); \coordinate (bx) at (24mm,0);
+\node[lab, text=orange!55!black] (l1) at (0,0) {STAR-IOD\\[0.5mm]\normalfont\scriptsize Grounding DINO,\\DETR-style};
+\node[bx] (s1) at (24mm,0) {\parbox[t]{31mm}{\raggedright \textbf{Teacher}\\[0.6mm] One frozen teacher: the previous model $M_{t-1}$.}};
+\node[bx] (s2) at ([xshift=5mm]s1.north east) {\parbox[t]{31mm}{\raggedright \textbf{Pseudo-labels: CPG}\\[0.6mm] Per class: scores $>0.3$ $\to$ 1-D 2-means $\to$ $\tau_c$ = lowest score of the high cluster. Drop if IoU $\ge 0.7$ with a real box.}};
+\node[bx] (s3) at ([xshift=5mm]s2.north east) {\parbox[t]{31mm}{\raggedright \textbf{Distillation}\\[0.6mm] \textbf{STD}: class prototypes per object size + background, KL between inter-class affinities ($\times3$). \textbf{CRD}: logit and box KD on decoder layers.}};
+\node[bx] (s4) at ([xshift=5mm]s3.north east) {\parbox[t]{31mm}{\raggedright \textbf{Student training}\\[0.6mm] $\mathcal{L}_{detr}+3\mathcal{L}_{STD}+\mathcal{L}_{CRD}$; no parameter selection described; 25 epochs per task.}};
+\node[fit=(s1)(s2)(s3)(s4), inner sep=0pt] (srow) {};
+\coordinate (oy) at ([yshift=-5mm]srow.south);
+\node[lab, text=teal!65!black] (l2) at (oy -| lx) {Ours (FULL)\\[0.5mm]\normalfont\scriptsize YOLO-World-X,\\one-stage};
+\node[bx] (o1) at (oy -| bx) {\parbox[t]{31mm}{\raggedright \textbf{Teachers}\\[0.6mm] Two frozen teachers: $M_{t-1}$ and the stage teacher $M^s_t$ (all parameters trained, D1).}};
+\node[bx] (o2) at ([xshift=5mm]o1.north east) {\parbox[t]{31mm}{\raggedright \textbf{Pseudo-labels: CPR + C2}\\[0.6mm] Per class: scores $\ge0.05$ $\to$ 1-D 2-means $\to$ $\tau_c$ = midpoint of the cluster means, in $[0.1,0.5]$. Drop if IoU $\ge 0.5$; one class per object.}};
+\node[bx] (o3) at ([xshift=5mm]o2.north east) {\parbox[t]{31mm}{\raggedright \textbf{Distillation}\\[0.6mm] \textbf{CAKD}: embedding and GIoU KD from both teachers, weighted by teacher confidence (E0, E1). \textbf{C3}: old-model scores as targets on background.}};
+\node[bx] (o4) at ([xshift=5mm]o3.north east) {\parbox[t]{31mm}{\raggedright \textbf{Student training}\\[0.6mm] Only 12\,\% of kernels change (IKS); base model fully trained (D2); A1, A2, A6; 20 epochs per stage.}};
+\node[fit=(o1)(o2)(o3)(o4), inner sep=0pt] (orow) {};
+\begin{pgfonlayer}{background}
+\foreach \n in {s1,s2,s3,s4} \draw[fs] (\n.north west) rectangle (\n.east |- srow.south);
+\foreach \n in {o1,o2,o3,o4} \draw[fo] (\n.north west) rectangle (\n.east |- orow.south);
+\end{pgfonlayer}
+\foreach \a/\b in {s1/s2, s2/s3, s3/s4, o1/o2, o2/o3, o3/o4} \draw[->, black!55, thick] ([yshift=-9mm]\a.north east) -- ([yshift=-9mm]\b.north west);
+\end{tikzpicture}}
+\caption{One incremental stage of STAR-IOD~\cite{stariod2026} (top) and of our method (bottom). Both are exemplar-free and follow the same DIOR-IOD protocol. Both choose a pseudo-label threshold per class by one-dimensional 2-means of the previous model's scores, an idea introduced by STAR-IOD's clustering-driven pseudo-label generator (CPG); they differ in the threshold rule, the candidate floor and the overlap test. STAR-IOD keeps old knowledge through feature-topology and response distillation from the previous model; our method distils from two teachers, protects old-class scores on background (C3) and restricts the student's updates (IKS).}
+\label{fig:star}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[every node/.append style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}}, x=1mm, y=1mm, font=\scriptsize, >={Stealth[length=2mm]},
+  base/.style={draw=black!40, fill=black!2, rounded corners=1.5pt, align=center, minimum height=16mm, inner sep=1mm},
+  stc/.style={base, draw=orange!55!black, fill=orange!6},
+  io/.style={base, draw=black!70, fill=white},
+  ar/.style={->, black!55, thick},
+  lab/.style={font=\scriptsize\bfseries, text=black!60}]
+\node[io, text width=18mm] (im) at (12,0) {\textbf{Task-$t$ images}\\labels for the new classes};
+\node[base, text width=22mm] (tc) at (42,0) {\textbf{Teacher}\\previous model, frozen};
+\node[stc, text width=34mm] (cpg) at (81,0) {\textbf{CPG pseudo-labels}\\per-class $\tau_c$ from 1-D 2-means of scores $>0.3$; drop if IoU $\ge 0.7$ with a real box};
+\node[base, text width=28mm] (tg) at (122,0) {\textbf{Training targets}\\new labels + pseudo-labels};
+\node[base, text width=22mm] (sd) at (42,-24) {\textbf{Student}\\Grounding DINO};
+\node[base, text width=28mm] (ld) at (122,-24) {\textbf{Detection loss $\mathcal{L}_{detr}$}\\of the student on the targets};
+\node[stc, text width=34mm] (std) at (81,-62) {\textbf{STD (feature topology)}\\class prototypes per box size (S, M, L) + background; KL between teacher and student affinities};
+\node[stc, text width=28mm] (crd) at (122,-62) {\textbf{CRD (responses)}\\old-class logits (KL) and boxes on all decoder layers, weighted by teacher confidence};
+\node[io, text width=24mm] (tot) at (162,-43) {\textbf{Total loss}\\$\mathcal{L}_{detr}+3\,\mathcal{L}_{STD}+\mathcal{L}_{CRD}$};
+\draw[ar] (im) -- (tc); \draw[ar] (tc) -- (cpg); \draw[ar] (cpg) -- (tg);
+\draw[ar] (im.south) |- (sd.west);
+\draw[ar] (tg) -- (ld);
+\draw[black!35, thick] ([yshift=-4mm]tc.east) -- ++(3,0) coordinate (tk) -- (tk |- 0,-41);
+\draw[black!55, thick] (sd.south) -- (42,-41) -- (122,-41);
+\draw[ar] (81,-41) -- (std.north);
+\draw[ar] (122,-41) -- (crd.north);
+\node[text=black!60, anchor=north west, align=left] at (43,-41.5) {teacher and\\student outputs};
+\draw[ar, preaction={draw=white, line width=3pt, -}] (sd) -- node[lab, above, pos=0.55] {predictions} (ld);
+\draw[ar] (ld.east) -- (142,-24) |- ([yshift=3mm]tot.west);
+\draw[ar] (crd.east) -- (142,-62) |- ([yshift=-3mm]tot.west);
+\draw[ar] (std.south) -- (81,-80) -| (tot.south);
+\end{tikzpicture}}
+\caption{Flowchart of one task of STAR-IOD~\cite{stariod2026}, as described in its paper. A single frozen teacher, the previous model, supplies both the pseudo-labels (CPG, detailed in Figure~\ref{fig:flowpseudo}) and the distillation targets of STD and CRD. Orange: STAR-IOD's components; grey: standard steps.}
+\label{fig:flowstar}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[every node/.append style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}}, x=1mm, y=1mm, font=\scriptsize, >={Stealth[length=2mm]}, node distance=4.5mm,
+  pb/.style={draw, rounded corners=1.5pt, align=center, text width=54mm, minimum height=9mm, inner sep=1mm},
+  stc/.style={pb, draw=orange!55!black, fill=orange!6},
+  ours/.style={pb, draw=teal!75!black, fill=teal!6},
+  res/.style={pb, draw=black!70, fill=white, font=\scriptsize\bfseries},
+  term/.style={draw=black!70, fill=white, rounded corners=3mm, align=center, minimum height=6.5mm, inner sep=1.2mm},
+  dec/.style={diamond, draw=black!70, fill=white, aspect=4, align=center, inner sep=0.3mm},
+  ar/.style={->, black!55, thick},
+  rej/.style={->, red!60!black, thick},
+  lab/.style={font=\scriptsize\bfseries, text=black!60},
+  dis/.style={font=\scriptsize, text=red!60!black, anchor=west}]
+% STAR-IOD column
+\node[font=\small\bfseries, text=orange!55!black] at (40,9) {STAR-IOD: CPG};
+\node[term] (s0) at (40,0) {old model's predictions};
+\node[dec, below=of s0] (s1) {score $>0.3$?};
+\node[stc, below=of s1] (s2) {add to the class's score bank\\(up to 20{,}000 scores)};
+\node[stc, below=of s2] (s3) {1-D 2-means on the bank\\$\tau_c$ = lowest score of the high cluster};
+\node[dec, below=of s3] (s4) {score $\ge\tau_c$?};
+\node[dec, below=of s4] (s5) {IoU with a real box $\ge 0.7$?};
+\node[res, below=of s5] (s6) {pseudo-label};
+\draw[ar] (s0) -- (s1);
+\draw[ar] (s1) -- node[lab, right] {yes} (s2);
+\draw[ar] (s2) -- (s3); \draw[ar] (s3) -- (s4);
+\draw[ar] (s4) -- node[lab, right] {yes} (s5);
+\draw[ar] (s5) -- node[lab, right] {no} (s6);
+\foreach \n/\w in {s1/no, s4/no, s5/yes} \draw[rej] (\n.east) -- ++(5,0) node[dis] {\textbf{\w:} discard};
+% our column
+\node[font=\small\bfseries, text=teal!65!black] at (128,9) {Ours: CPR + C2};
+\node[term] (o0) at (128,0) {old model's predictions};
+\node[dec, below=of o0] (o1) {score $\ge0.05$ and IoU $<0.5$\\with every real box?};
+\node[ours, below=of o1] (o2) {collect per class\\(fewer than 10 candidates: $\tau_c=0.1$)};
+\node[ours, below=of o2] (o3) {1-D 2-means\\$\tau_c=\mathrm{clip}\big(\tfrac12(\mu_{low}+\mu_{high}),\,0.1,\,0.5\big)$};
+\node[dec, below=of o3] (o4) {score $>\tau_c$?};
+\node[ours, below=of o4] (o5) {one class per object\\class-agnostic NMS, IoU $>0.65$};
+\node[res, below=of o5] (o6) {pseudo-label\\[-0.3mm]\normalfont its score becomes a soft target};
+\draw[ar] (o0) -- (o1);
+\draw[ar] (o1) -- node[lab, right] {yes} (o2);
+\draw[ar] (o2) -- (o3); \draw[ar] (o3) -- (o4);
+\draw[ar] (o4) -- node[lab, right] {yes} (o5);
+\draw[ar] (o5) -- (o6);
+\foreach \n in {o1, o4} \draw[rej] (\n.east) -- ++(5,0) node[dis] {\textbf{no:} discard};
+\end{tikzpicture}}
+\caption{Flowchart of how STAR-IOD (left) and our method (right) turn the previous model's predictions on a new image into pseudo-labels for old classes. Both choose a threshold $\tau_c$ per class by one-dimensional 2-means of the previous model's scores, the idea of STAR-IOD's CPG; they differ in the candidate floor, the threshold rule, the overlap test and the final class-agnostic suppression.}
+\label{fig:flowpseudo}
+\end{figure}
+
+\begin{table}[t]
+\caption{DIOR-IOD, STAR-IOD protocol: mAP (\%) on all 20 classes after the last stage. GCD and STAR-IOD as reported in~\cite{stariod2026}.}
+\label{tab:sota}
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Method & 10+10 & 5+5+5+5 \\
+\midrule
+GCD~\cite{gcd2025} & 46.9 & 34.5 \\
+STAR-IOD~\cite{stariod2026} & 48.6 & 36.9 \\
+YOLO-IOD~\cite{yoloiod2026} (our run) & 45.8 & 38.9 \\
+\textbf{FULL (ours)} & \textbf{53.7} & \textbf{49.5} \\
+\midrule
+Joint training (same detector) & \multicolumn{2}{c}{61.5} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ablation on DIOR-IOD}
+Table~\ref{tab:ablation} adds the components in groups. A1A2 raises both old and new classes. C2 and C3 raise only the old classes (10+10: 34.8 to 37.4; 5+5+5+5: 43.3 to 48.9) while new-class AP is unchanged, which is the expected signature of an anti-forgetting component. D1 and D2 raise the base model by 8.9 (10+10) and 12.7 (5+5+5+5) AP and carry the largest further gain in old-class AP. Relative to joint training, FULL closes 50\,\% (10+10) and 47\,\% (5+5+5+5) of the gap left by the baseline.
+
+\begin{table}[t]
+\caption{Ablation on DIOR-IOD (mAP, \%). Stage 0: AP of the base model on its own classes. 10+10 on two GPUs, 5+5+5+5 on one GPU.}
+\label{tab:ablation}
+\centering
+\begin{tabular}{@{}lcccc|cccc@{}}
+\toprule
+ & \multicolumn{4}{c|}{10+10} & \multicolumn{4}{c}{5+5+5+5} \\
+Model & Stage 0 & Final & Old & New & Stage 0 & Final & Old & New \\
+\midrule
+YOLO-IOD baseline & 34.9 & 45.8 & 30.4 & 61.1 & 34.5 & 38.9 & 39.0 & 38.6 \\
+A1A2 & 39.3 & 49.6 & 34.8 & 64.5 & 42.5 & 42.7 & 43.3 & 41.0 \\
+A1A2 + C2 C3 & 39.3 & 50.9 & 37.4 & 64.5 & 42.5 & 46.8 & 48.9 & 40.4 \\
+FULL & 48.2 & 53.7 & 43.3 & 64.2 & 55.2 & 49.5 & 52.2 & 41.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Forgetting of first-stage classes}
+Table~\ref{tab:firststage} lists classes learned in stage 0 of 5+5+5+5 and evaluated after three further stages without any label. Without old-class protection, expressway service area falls to 0.4 AP and airport to 8.4; with C2 and C3 they retain 28.6 and 34.2, and FULL 40.8 and 49.7. The same pattern holds on 10+10 with one incremental stage, e.g.\ airport 43.8, 48.1 and 58.8 AP for A1A2, A1A2 + C2 C3 and FULL (joint: 71.7).
+
+\begin{table}[t]
+\caption{DIOR-IOD 5+5+5+5: per-class AP (\%) of first-stage classes after the last stage.}
+\label{tab:firststage}
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Class & Baseline & A1A2 & + C2 C3 & FULL \\
+\midrule
+Airport & 8.4 & 18.3 & 34.2 & 49.7 \\
+Expressway service area & 0.4 & 2.0 & 28.6 & 40.8 \\
+Expressway toll station & 13.2 & 14.4 & 28.3 & 39.0 \\
+Airplane & 54.0 & 56.5 & 57.4 & 61.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Qualitative examples}
+Figure~\ref{fig:qual} shows the detections of the final models on one AI-TOD-v2 validation image and one DIOR-IOD test image, chosen because they contain many objects of an early-stage class. A detection (score $\ge 0.3$) is counted correct if it has the class of a ground-truth box and overlaps it with IoU $\ge 0.5$. On the AI-TOD-v2 image (4+4, after stage 1) YOLO-IOD misses 28 of the 98 ships, an old class, and FULL misses 8; both miss most of the 28 small vehicles. On the DIOR-IOD image (5+5+5+5, after stage 3) YOLO-IOD finds 5 of the 52 airplanes, a stage-0 class, and FULL finds 32; both find 10 of the 12 storage tanks. On both images FULL detects more ground-truth objects at every score cut-off between 0.1 and 0.4.
+
+\begin{figure}[t]
+\centering
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{@{}ccc@{}}
+\footnotesize Ground truth (126) & \footnotesize YOLO-IOD: 79 / 19 / 47 & \footnotesize FULL: 96 / 20 / 30 \\
+\includegraphics[width=0.325\textwidth]{figures/aitod_02029_gt.jpg} &
+\includegraphics[width=0.325\textwidth]{figures/aitod_02029_yoloiod.jpg} &
+\includegraphics[width=0.325\textwidth]{figures/aitod_02029_full.jpg} \\[1mm]
+\footnotesize Ground truth (73) & \footnotesize YOLO-IOD: 15 / 0 / 58 & \footnotesize FULL: 42 / 2 / 31 \\
+\includegraphics[width=0.325\textwidth]{figures/dior_20279_gt.jpg} &
+\includegraphics[width=0.325\textwidth]{figures/dior_20279_yoloiod.jpg} &
+\includegraphics[width=0.325\textwidth]{figures/dior_20279_full.jpg} \\
+\end{tabular}
+\caption{Detections of the final models, score $\ge 0.3$. Top: AI-TOD-v2 validation image (4+4 after stage 1; 98 ships of the old classes, 28 vehicles). Bottom: DIOR-IOD test image (5+5+5+5 after stage 3; 52 airplanes learned in stage 0, 21 other objects). Ground-truth boxes in class colours; detections green if correct (same class, IoU $\ge 0.5$), red if wrong; ground-truth objects without a correct detection dashed amber. Numbers: correct / wrong / missed.}
+\label{fig:qual}
+\end{figure}
+
+\subsection{Components that did not help}
+Before the components above, we tested seven further switches individually on AI-TOD 4+4 (Table~\ref{tab:negative}). None changed the final AP by more than the run-to-run noise, so none is part of FULL. In particular, tiny-object techniques targeting the assigner did not help because, in the incremental setting, the dominant losses were stage length, class rarity and forgetting.
+
+\begin{table}[t]
+\caption{Single-switch tests on AI-TOD 4+4 (change in final AP; noise $\approx\pm0.6$).}
+\label{tab:negative}
+\centering
+\begin{tabular}{@{}lc@{}}
+\toprule
+Component & $\Delta$AP \\
+\midrule
+NWD~\cite{aitodv2} blended with IoU in the assigner & $+0.1$ \\
+Candidate points for boxes smaller than the stride & $+0.2$ \\
+Aerial vocabulary for the unknown-object search & $-0.1$ \\
+Additional stride-4 detection level & $+0.1$ \\
+Class-adaptive pseudo-label thresholds (mean score) & $+0.1$ \\
+Adaptive IKS ratio from importance coverage & $\phantom{+}0.0$ \\
+Size-weighted distillation & $+0.2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Discussion}
+The same method improves both datasets, but different components carry the gain. On DIOR-IOD, where objects are larger and the previous model is confident, protecting its scores (C2, C3) is decisive. On AI-TOD-v2 the previous model's scores on tiny objects are weak, averaging 0.14--0.27 for old classes, so there is little to protect; the dominant cause of forgetting is that rare objects do not reappear, which only replay addresses. Across both datasets, almost all of the improvement is in old-class AP, while new-class AP is nearly constant, indicating that the components reduce forgetting rather than trading it for plasticity.
+
+%% ---------------------------------------------------------------------------
+\section{Limitations and future work}\label{sec:limits}
+
+On AI-TOD-v2 no published continual-learning method is available, so improvements there are relative to our own run of YOLO-IOD. The comparison with STAR-IOD involves different detectors (YOLO-World-X versus Grounding DINO); we therefore report our own baseline and joint model on the same detector. Each configuration was run once, so differences below about 1 AP are not conclusive; our main conclusions rest on gains of 2 to 13 AP that repeat across datasets and settings. FULL remains 7.8 (10+10) and 12.0 (5+5+5+5) mAP below joint training. Future work includes DOTA-IOD, multiple seeds, a larger kernel-selection ratio for the incremental stage, and exemplar-free ways to recall rare objects that do not reappear.
+
+%% ---------------------------------------------------------------------------
+\section{Conclusion}\label{sec:conclusion}
+
+We studied continual learning for tiny object detection. Running a real-time incremental detector designed on COCO on tiny objects revealed five concrete failure modes. Addressing each with one targeted component yields an exemplar-free method that improves the original method on AI-TOD-v2 by 5.9 and 3.9 AP (8.6 and 8.4 AP with a 5\,\% replay memory) and, applied unchanged to DIOR-IOD, exceeds the published state of the art by 5.1 and 12.6 mAP. The ablations show that the improvement lies almost entirely in retaining old classes, and that which component matters depends on how confident the previous model is and on whether old objects reappear in later stages.
+
+\backmatter
+
+\bmhead{Acknowledgements}
+The author thanks Dr. Shitala Prasad for guidance throughout the project and IIT Goa for access to the DGX A100 computing facility.
+
+\section*{Declarations}
+\begin{itemize}
+\item Funding: Not applicable.
+\item Conflict of interest: The author declares no competing interests.
+\item Data availability: AI-TOD-v2, DIOR and the DIOR-IOD splits are publicly available from their authors.
+\item Author contribution: Ashutosh Shrivastava designed and implemented the methods, ran the experiments and wrote the report under the supervision of Dr. Shitala Prasad.
+\end{itemize}
+
+\begin{appendices}
+\section{Hyper-parameters of the components}\label{app:hp}
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Component & Parameter & Value \\
+\midrule
+IKS & ratio $K$ (base / incremental), per-layer cap & 0.20 / 0.12, 0.8 \\
+CPR & pseudo-label score / IoU threshold & 0.1 / 0.5 \\
+CAKD & weights (old cls, old box, new cls, new box) & 1000, 2, 800, 1 \\
+A1 & warm-up share of the stage & 0.15 \\
+A2 & threshold $\tau$, maximum repeat & 0.2, 4 \\
+C1 & memory share, minimum per class & 5\,\%, 20 \\
+C2 & collection threshold, floor, ceiling, NMS IoU & 0.05, 0.1, 0.5, 0.65 \\
+C3 & weight of the replaced targets & 1.0 \\
+C4 & $\alpha$ & 0.2, 0.4 \\
+D1 & base ratio, stage teacher & 0.8, no IKS \\
+A6 & probability per flip direction & 0.25 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Training pipeline and efficiency}\label{app:pipeline}
+The experiments are run by a resumable pipeline: every step (data preparation, unknown-object search, base training, pseudo-labelling, stage teacher, merge, student training, evaluation) records a signature computed from the source code, the generated configuration and the signatures of its inputs. Finished steps are skipped after an interruption, and steps with identical signatures are reused across experiments, which is exact by construction. Evaluation computes the COCO metric in 16 parallel processes with results identical to the serial implementation. Validation inside training, which only monitored progress, was removed after confirming it did not affect any reported number. These changes do not alter training and reduced the wall-clock time of the DIOR 5+5+5+5 experiments to 21 hours for four configurations.
+\end{appendices}
+
+\bibliography{sn-bibliography}
+
+\end{document}
