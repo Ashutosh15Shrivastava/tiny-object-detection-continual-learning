@@ -73,4 +73,4 @@ outputs/<experiment>/   data, configs, checkpoints, evaluations, results/, runne
 logs/                   Slurm .out/.err and setup/check logs
 ```
 
-The datasets live outside this folder (`/home/ashutosh/AITOD_dataset`, `/home/ashutosh/DIOR_IOD_dataset` or `/home/ashutosh/DIOR_dataset`, ...), so other projects can reuse them.
+The datasets live next to this folder, in `$BTP_DATA_DIR` (default: the folder that contains `code/`, i.e. the repository root): `AITOD_dataset/`, `DIOR_IOD_dataset/` or `DIOR_dataset/`, ... All paths are set in `config.env` relative to its own location; override any of them by exporting it before sourcing. Paths such as `/home/ashutosh/...` in `CHANGES.md`, `README_FINAL_RUN.md` and `docs/` record where the original runs were made on the author's DGX.

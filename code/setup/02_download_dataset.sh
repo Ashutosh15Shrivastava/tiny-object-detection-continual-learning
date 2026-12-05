@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # =====================================================================
 #  STEP 2 - download the full AI-TOD dataset into $DATASET_ROOT
-#           (= /home/ashutosh/AITOD_dataset, a folder NEXT TO the project)
+#           (= $BTP_DATA_DIR/AITOD_dataset, a folder NEXT TO the project)
 #
 #    cd ~/BTPYOLOAITODV2 && bash setup/02_download_dataset.sh
 #
-#  NOT NEEDED if /home/ashutosh/AITOD_dataset already exists (it does: it
+#  NOT NEEDED if $BTP_DATA_DIR/AITOD_dataset already exists (it does: it
 #  was downloaded for v1 and is shared read-only). Kept for completeness.
 #
 #  ~25 GB download, ~75 GB on disk in total (zips are kept for reuse).

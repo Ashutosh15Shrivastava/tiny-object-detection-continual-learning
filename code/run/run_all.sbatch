@@ -5,8 +5,8 @@
 #  all steps of each experiment in series. Submit it with run/submit.sh,
 #  which also expands groups such as aitod_ablations:
 #
-#    cd ~/BTPYOLOAITODV2 && bash run/submit.sh aitod_ablations
-#    (or directly: sbatch run/run_all.sbatch <experiment> [<experiment> ...])
+#    cd <this project folder> && bash run/submit.sh aitod_ablations
+#    (or directly, FROM the project folder: sbatch run/run_all.sbatch <experiment> ...)
 #    (list of experiments and groups: bash run/experiments.sh)
 #
 #  Time limit: 15 minutes before the 2-day limit Slurm sends USR1. The job
@@ -26,8 +26,10 @@
 #  command again: it continues from the same point.
 #  Logs: logs/<job name>-<jobid>.out (progress) and .err (errors); after a
 #  requeue the same files are continued (--open-mode=append).
-#  NOTE: Slurm cannot read variables in #SBATCH lines. If the project folder
-#  is not /home/ashutosh/BTPYOLOAITODV2, change the 3 paths below.
+#  NOTE: Slurm cannot read variables in #SBATCH lines, so the log paths below
+#  are relative to the folder the job is submitted from: always submit from
+#  the project folder (run/submit.sh does this). On the author's DGX this
+#  folder was /home/ashutosh/BTPYOLOAITODV2.
 # =====================================================================
 #SBATCH --job-name=btp-yoloaitod
 #SBATCH --partition=gpu
@@ -38,9 +40,8 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=128G
 #SBATCH --time=2-00:00:00
-#SBATCH --chdir=/home/ashutosh/BTPYOLOAITODV2
-#SBATCH --output=/home/ashutosh/BTPYOLOAITODV2/logs/%x-%j.out
-#SBATCH --error=/home/ashutosh/BTPYOLOAITODV2/logs/%x-%j.err
+#SBATCH --output=logs/%x-%j.out
+#SBATCH --error=logs/%x-%j.err
 #SBATCH --signal=B:USR1@900
 #SBATCH --requeue
 #SBATCH --open-mode=append

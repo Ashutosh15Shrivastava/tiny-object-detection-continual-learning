@@ -4,7 +4,7 @@
 #  Baidu Netdisk) on the DGX (login node)
 #    1. on the PC, copy the archives UNCHANGED to the DGX, one file per
 #       scp command (see docs/DGX_RUN_GUIDE.md section 3.1), into
-#         /home/ashutosh/STAR_IOD_downloads/DIOR/   and   .../DOTA/
+#         $BTP_DATA_DIR/STAR_IOD_downloads/DIOR/   and   .../DOTA/
 #    2. cd ~/BTPYOLOAITODV2 && bash setup/07_place_dior_dota_iod.sh DIOR
 #       (and later  ... DOTA  if DOTA-IOD was downloaded)
 #  Extracts every archive of that folder (zip, tar, tar.gz, 7z; multi-part
@@ -15,7 +15,7 @@ set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$HERE/config.env"
 WHICH="${1:?usage: bash setup/07_place_dior_dota_iod.sh DIOR|DOTA}"
-SRC="/home/ashutosh/STAR_IOD_downloads/$WHICH"
+SRC="${STAR_IOD_DOWNLOADS:-$BTP_DATA_DIR/STAR_IOD_downloads}/$WHICH"
 case "$WHICH" in
     DIOR) DST="$DIOR_IOD_ROOT" ;;
     DOTA) DST="$DOTA_IOD_ROOT" ;;

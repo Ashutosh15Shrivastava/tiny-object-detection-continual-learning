@@ -2,8 +2,9 @@
 and save their detections (+ the ground truth) for the box figures.
 
 Run in WSL (Ubuntu), from anywhere:
-    ~/btp_live/venv/bin/python /mnt/d/Claude/BTP/DEMO/live/make_figure_dets.py
-Writes D:\\Claude\\BTP\\DEMO\\figures\\dets.json. Loads one model at a time
+    ~/btp_live/venv/bin/python demo/live/make_figure_dets.py   (from the repository root)
+Writes demo/figures/dets.json. Images are read from $BTP_DATA (default
+demo/live/data: AITOD/val.zip and DIOR/JPEGImages, as for the demo server). Loads one model at a time
 (CPU is fine, about 5 minutes in total). Nothing else is changed.
 """
 import json
@@ -13,12 +14,13 @@ import sys
 import time
 import zipfile
 
-L = osp.expanduser('~/btp_live')
+HERE = osp.dirname(osp.abspath(__file__))
+L = os.environ.get('BTP_LIVE_DIR', osp.expanduser('~/btp_live'))
 PACK = osp.join(L, 'live_pack')
 sys.path.insert(0, osp.join(L, 'YOLO-IOD'))
 sys.path.insert(0, osp.join(L, 'YOLO-IOD', 'script'))
-D = '/mnt/d/Claude/BTP'
-OUT = D + '/DEMO/figures/dets.json'
+D = os.environ.get('BTP_DATA', osp.join(HERE, 'data'))
+OUT = osp.join(HERE, '..', 'figures', 'dets.json')
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
@@ -30,18 +32,18 @@ from inference import inference_detector  # noqa: E402
 JOBS = {
     'aitod': {'models': ['aitod44_yoloiod_s1', 'aitod44_full_s1'],
               'images': ['P2249__1.0__1200___4200.png', '17336.png', '16442.png', '02029.png'],
-              'ann': D + '/DEMO/live/gt/aitod_val.json'},
+              'ann': osp.join(HERE, 'gt', 'aitod_val.json')},
     'dior': {'models': ['dior5x4_yoloiod_s3', 'dior5x4_full_s3'],
              'images': ['11976.jpg', '22217.jpg', '17323.jpg', '20279.jpg'],
-             'ann': D + '/DEMO/live/gt/dior_test.json'},
+             'ann': osp.join(HERE, 'gt', 'dior_test.json')},
 }
 
 
 def read_img(ds, f):
     if ds == 'aitod':
-        b = zipfile.ZipFile(D + '/datasets/DGX/AITOD/val.zip').read('val/images/' + f)
+        b = zipfile.ZipFile(osp.join(D, 'AITOD', 'val.zip')).read('val/images/' + f)
     else:
-        b = open(D + '/datasets/DGX/DIOR/JPEGImages/' + f, 'rb').read()
+        b = open(osp.join(D, 'DIOR', 'JPEGImages', f), 'rb').read()
     return cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)
 
 

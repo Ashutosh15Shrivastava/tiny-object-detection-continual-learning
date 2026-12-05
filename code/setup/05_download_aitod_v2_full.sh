@@ -3,7 +3,7 @@
 #  STEP 5 (final AI-TOD trainval -> test runs only) - the official
 #  AI-TOD-v2 label files, which include the v2 TEST labels that the
 #  shared dataset folder does not have. Images are NOT downloaded: all
-#  14,018 test images are already in /home/ashutosh/AITOD_dataset.
+#  14,018 test images are already in $BTP_DATA_DIR/AITOD_dataset.
 #
 #    cd ~/BTPYOLOAITODV2 && bash setup/05_download_aitod_v2_full.sh "<link>"
 #
@@ -11,12 +11,12 @@
 #  of the README of https://github.com/Chasel-Tsui/mmdet-aitod (a folder
 #  or a single file; the DQ-DETR repository github.com/hoiliu-0801/DQ-DETR
 #  links a folder with the same files). Copy it from the web page.
-#  Files go to a NEW folder $AITOD_V2_FULL_ROOT (= /home/ashutosh/
+#  Files go to a NEW folder $AITOD_V2_FULL_ROOT (= $BTP_DATA_DIR/
 #  AITOD_v2_full); nothing is written into the existing dataset folder.
 #  Light (a few hundred MB), run it on the login node. Safe to re-run.
 #  If Google Drive refuses ("too many users have viewed or downloaded"):
 #  open the link in a browser on your PC, download the files, copy them
-#  with  scp <files> ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/AITOD_v2_full/
+#  with  scp <files> <user>@<server>:<BTP_DATA_DIR>/AITOD_v2_full/
 #  and run this script again with the word  check  instead of a link.
 # =====================================================================
 set -Eeuo pipefail

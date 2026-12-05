@@ -15,6 +15,7 @@ files) before anything is put in the queue.
 import argparse
 import glob
 import os
+import re
 import os.path as osp
 import random
 import shutil
@@ -199,7 +200,8 @@ def c_files():
     assert osp.isdir(osp.join(PROJECT_ROOT, 'logs')), 'logs/ folder missing'
     for sbf in ('run_all.sbatch',):
         sb = open(osp.join(PROJECT_ROOT, 'run', sbf)).read()
-        assert f'--chdir={PROJECT_ROOT}' in sb, \
+        chd = re.findall(r'^#SBATCH --chdir=(\S+)', sb, re.M)
+        assert not chd or chd[0] == PROJECT_ROOT, \
             f'{sbf} --chdir does not match PROJECT_ROOT in config.env'
     st = os.statvfs(PROJECT_ROOT)
     free = st.f_bavail * st.f_frsize / 1e9

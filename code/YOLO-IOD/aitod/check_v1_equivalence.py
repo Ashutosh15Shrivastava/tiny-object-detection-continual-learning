@@ -54,8 +54,9 @@ if not common.HP.get('find_unused_parameters', True):
     ENGINEERING_CHANGES.append(("find_unused_parameters = True\n",
                                 "find_unused_parameters = False\n"))
 
-V1_DGX_ROOT = '/home/ashutosh/BTPNEWYOLOTEST'
-NEW_DGX_ROOT = '/home/ashutosh/BTPYOLOAITODV2'
+# folders the two runs were made in (they appear inside the generated configs)
+V1_DGX_ROOT = os.environ.get('V1_PROJECT_ROOT', '/home/ashutosh/BTPNEWYOLOTEST')
+NEW_DGX_ROOT = common.PROJECT_ROOT
 
 
 class ConfigOnlyPipeline(Pipeline):

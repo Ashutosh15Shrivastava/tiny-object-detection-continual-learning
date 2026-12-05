@@ -8,7 +8,8 @@ demo/live/live_pack/
 demo/live/data/
 code/weights/
 code/outputs/
-code/logs/
+code/logs/*
+!code/logs/.gitkeep
 
 # Python / editors / OS
 __pycache__/
@@ -23,3 +24,13 @@ desktop.ini
 .DS_Store
 ~$*
 _to_delete/
+
+# datasets and downloads placed next to code/ (BTP_DATA_DIR defaults to the repository root)
+/AITOD_dataset/
+/AITOD_v2_full/
+/COCO_dataset/
+/DIOR_IOD_dataset/
+/DIOR_dataset/
+/DOTA_IOD_dataset/
+/STAR_IOD_downloads/
+/BTPNEWYOLOTEST/

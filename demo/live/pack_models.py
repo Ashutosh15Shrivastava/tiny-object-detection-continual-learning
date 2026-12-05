@@ -2,7 +2,7 @@
 detectors that a laptop can load, and check that they give the same boxes.
 
 Read-only for every project: it reads configs + checkpoints and writes only
-into --pack (e.g. /home/ashutosh/BTPDEMO/live_pack).
+into --pack (e.g. ~/BTPDEMO_live/live_pack).
 
   --mode ref     run the ORIGINAL model (its own repo/venv) on the check
                  images and save the boxes            -> <pack>/_check/<name>_ref.json

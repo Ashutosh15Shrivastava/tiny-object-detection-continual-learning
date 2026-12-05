@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
-# BTP live demo, DGX side. Makes /home/ashutosh/BTP_live_pack.tgz with
+# BTP live demo, DGX side. Makes $B/BTP_live_pack.tgz with
 # stand-alone copies of 9 trained detectors (student weights only, fp16),
 # the CLIP text encoder and 24 sample images. NOTHING is trained.
 # Run on the DGX OUTSIDE Slurm on ONE GPU with free memory (16 GB cap,
 # like the smoke test; each model takes about 1-2 min):
-#     cd /home/ashutosh/BTPYOLOAITODV2 && bash run/gpu_free.sh
+#     cd $B/BTPYOLOAITODV2 && bash run/gpu_free.sh
 #     export CUDA_VISIBLE_DEVICES=<one GPU id>
-#     cd /home/ashutosh/BTPDEMO_live && nohup bash dgx_pack.sh > pack.log 2>&1 &
+#     cd $B/BTPDEMO_live && nohup bash dgx_pack.sh > pack.log 2>&1 &
 #     tail -f pack.log
 # Read-only for every project. A finished model is skipped: if anything is
 # killed, run the same command again.
+B="${BTP_DGX_HOME:-$HOME}"   # folder that holds BTPYOLOAITODV2, BTPNEWYOLOTEST, the datasets and venvs/ (author: /home/ashutosh)
 set -u
 cd "$(dirname "$0")"
-[ -n "${CUDA_VISIBLE_DEVICES:-}" ] || { echo "Set CUDA_VISIBLE_DEVICES to ONE free GPU first (bash /home/ashutosh/BTPYOLOAITODV2/run/gpu_free.sh)"; exit 1; }
+[ -n "${CUDA_VISIBLE_DEVICES:-}" ] || { echo "Set CUDA_VISIBLE_DEVICES to ONE free GPU first (bash $B/BTPYOLOAITODV2/run/gpu_free.sh)"; exit 1; }
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES%%,*}"
-PACK=/home/ashutosh/BTPDEMO_live/live_pack; mkdir -p $PACK/samples $PACK/_logs
-V1=/home/ashutosh/BTPNEWYOLOTEST; V1PY=/home/ashutosh/venvs/BTP8NOVENV/bin/python; V1O=$V1/outputs/main; R1=$V1/YOLO-IOD
-V2=/home/ashutosh/BTPYOLOAITODV2; V2PY=/home/ashutosh/venvs/BTPYOLOAITOD/bin/python; V2O=$V2/outputs; R2=$V2/YOLO-IOD
-AIMG=/home/ashutosh/AITOD_dataset/val/images
-DIMG=/home/ashutosh/DIOR_dataset/DIOR-VOC/VOC2007/JPEGImages
+PACK=$B/BTPDEMO_live/live_pack; mkdir -p $PACK/samples $PACK/_logs
+V1=$B/BTPNEWYOLOTEST; V1PY=$B/venvs/BTP8NOVENV/bin/python; V1O=$V1/outputs/main; R1=$V1/YOLO-IOD
+V2=$B/BTPYOLOAITODV2; V2PY=$B/venvs/BTPYOLOAITOD/bin/python; V2O=$V2/outputs; R2=$V2/YOLO-IOD
+AIMG=$B/AITOD_dataset/val/images
+DIMG=$B/DIOR_dataset/DIOR-VOC/VOC2007/JPEGImages
 A2="airplane,bridge"; A4="$A2,storage tank,ship"; A6="$A4,swimming pool,vehicle"; A8="$A6,person,windmill"
 D5="airplane,airport,bridge,expressway service area,expressway toll station"
 T10="airplane,airport,bridge,expressway service area,expressway toll station,harbor,overpass,ship,train station,vehicle"
@@ -81,12 +82,12 @@ for f in 17323.jpg 11976.jpg 22217.jpg 20279.jpg 13616.jpg 18083.jpg 19473.jpg 1
 echo
 ls $PACK/_check/*_PASS 2>/dev/null | wc -l | xargs echo "models PASS:"
 if [ $FAIL = 0 ]; then
-  tar cf /home/ashutosh/BTP_live_pack.tar -C /home/ashutosh/BTPDEMO_live --exclude='live_pack/_stamp_*' live_pack \
-    && echo "ALL DONE -> /home/ashutosh/BTP_live_pack.tar ($(du -h /home/ashutosh/BTP_live_pack.tar | cut -f1), all models)"
-  ( cd /home/ashutosh/BTPDEMO_live && find live_pack -type f -newer $STAMP ! -path '*/_*' > /tmp/btp_add_list.txt )
+  tar cf $B/BTP_live_pack.tar -C $B/BTPDEMO_live --exclude='live_pack/_stamp_*' live_pack \
+    && echo "ALL DONE -> $B/BTP_live_pack.tar ($(du -h $B/BTP_live_pack.tar | cut -f1), all models)"
+  ( cd $B/BTPDEMO_live && find live_pack -type f -newer $STAMP ! -path '*/_*' > /tmp/btp_add_list.txt )
   if [ -s /tmp/btp_add_list.txt ]; then
-    tar cf /home/ashutosh/BTP_live_pack_add.tar -C /home/ashutosh/BTPDEMO_live -T /tmp/btp_add_list.txt \
-      && echo "NEW MODELS ONLY -> /home/ashutosh/BTP_live_pack_add.tar ($(du -h /home/ashutosh/BTP_live_pack_add.tar | cut -f1))"
+    tar cf $B/BTP_live_pack_add.tar -C $B/BTPDEMO_live -T /tmp/btp_add_list.txt \
+      && echo "NEW MODELS ONLY -> $B/BTP_live_pack_add.tar ($(du -h $B/BTP_live_pack_add.tar | cut -f1))"
   fi
 else
   echo "Something failed (see above and $PACK/_logs/). Run the same command again; finished models are skipped."

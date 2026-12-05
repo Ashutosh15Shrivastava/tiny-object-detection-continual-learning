@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =====================================================================
 #  STEP 4 (COCO experiments only) - MS COCO 2017 into $COCO_ROOT
-#  (= /home/ashutosh/COCO_dataset, a NEW folder next to the project)
+#  (= $BTP_DATA_DIR/COCO_dataset, a NEW folder next to the project)
 #
 #    cd ~/BTPYOLOAITODV2 && bash setup/04_download_coco.sh
 #

@@ -1,6 +1,7 @@
+import os.path as osp
 import sys
-sys.path.insert(0, '/home/claude/report/flow')
-from figs import *
+sys.path.insert(0, osp.dirname(osp.abspath(__file__)))
+from report_flowcharts_figs import *  # noqa: F401,F403  (FIG_RUN, FIG_STEP, FIG_STAR, FIG_PSEUDO)
 src, dst = sys.argv[1], sys.argv[2]
 s = open(src, encoding='utf-8').read()
 def rep(old, new):

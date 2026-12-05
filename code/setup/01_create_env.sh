@@ -4,7 +4,7 @@
 #    cd ~/BTPYOLOAITODV2 && bash setup/01_create_env.sh
 #  BTPYOLOAITODV2 needs no new package (same pinned stack: torch 2.0.1,
 #  mmengine 0.10.3, mmcv 2.0.0, mmdet 3.0.0, albumentations 1.3.1), so it
-#  uses $VENV_DIR = /home/ashutosh/venvs/BTPYOLOAITOD as it is. This script
+#  uses $VENV_DIR = $HOME/venvs/BTPYOLOAITOD as it is. This script
 #  only CHECKS it; it never installs, upgrades or removes anything there.
 #  (The original creation script is BTPYOLOAITOD/setup/01_create_env.sh.)
 # =====================================================================

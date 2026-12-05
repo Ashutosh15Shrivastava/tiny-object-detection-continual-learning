@@ -1,4 +1,7 @@
 ---
+
+> **Paths in this guide** are the author's (PC `D:\Claude\BTP`, DGX `/home/ashutosh`). In a clone of the repository, `config.env` sets every path relative to the `code/` folder; see `code/README.md`.
+
 title: "BTPYOLOAITODV2 — DGX run guide"
 subtitle: "Every step from the PC to the results: AI-TOD forgetting fixes and DIOR-IOD (STAR-IOD protocol)"
 author: "Ashutosh — B.Tech project, IIT Goa"
