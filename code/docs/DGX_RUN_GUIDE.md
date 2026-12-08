@@ -1,18 +1,17 @@
 ---
-
-> **Paths in this guide** are the author's (PC `D:\Claude\BTP`, DGX `/home/ashutosh`). In a clone of the repository, `config.env` sets every path relative to the `code/` folder; see `code/README.md`.
-
 title: "BTPYOLOAITODV2 — DGX run guide"
 subtitle: "Every step from the PC to the results: AI-TOD forgetting fixes and DIOR-IOD (STAR-IOD protocol)"
 author: "Ashutosh — B.Tech project, IIT Goa"
 date: "24 November 2026"
 ---
 
+> **Paths in this guide** are the author's: PC paths are relative to the author's project folder (BTP), DGX paths start at `/home/ashutosh`. In a clone of this repository, `config.env` sets every path relative to the `code/` folder; see `code/README.md`.
+
 # 0. Overview
 
 | Item | Value |
 |---|---|
-| Project on the PC | `D:\Claude\BTP\BTPYOLOAITODV2` (master copy) |
+| Project on the PC | `BTPYOLOAITODV2` (master copy) |
 | Project on the DGX | `/home/ashutosh/BTPYOLOAITODV2` |
 | Python environment | `/home/ashutosh/venvs/BTPYOLOAITOD`, **reused read-only** (same stack, nothing installed) |
 | AI-TOD | `/home/ashutosh/AITOD_dataset` (exists, shared, read-only) |
@@ -42,7 +41,7 @@ date: "24 November 2026"
 **First time** (PowerShell on the PC; one archive, one `scp`):
 
 ```
-cd D:\Claude\BTP
+cd <BTP folder>
 tar -czf BTPYOLOAITODV2.tgz --exclude=outputs --exclude=logs --exclude=__pycache__ --exclude=_to_delete BTPYOLOAITODV2
 scp BTPYOLOAITODV2.tgz ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/
 ```
@@ -60,7 +59,7 @@ ls    # CHANGES.md README.md YOLO-IOD config.env docs run setup weights ...
 **Later code updates** (only before the jobs are submitted, or after announcing it): copy only the code (`YOLO-IOD`, `run`, `setup`, `config.env`); docs stay on the PC; never touch `outputs/` or `logs/` on the DGX:
 
 ```
-cd D:\Claude\BTP\BTPYOLOAITODV2
+cd BTPYOLOAITODV2
 tar -czf ..\V2code.tgz --exclude=__pycache__ YOLO-IOD run setup config.env
 scp ..\V2code.tgz ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/
 # on the DGX:
@@ -84,14 +83,14 @@ bash run/check_ready.sh              # CPU readiness checks (10-25 min)
 
 ## 3.1 DIOR-IOD / DOTA-IOD from Baidu (STAR-IOD release): PC → DGX
 
-1. On the PC keep the downloaded files **unchanged** (no extracting, no renaming), e.g. in `D:\Claude\BTP\data_downloads\DIOR\` and `...\DOTA\`.
-2. Write down their MD5 on the PC (PowerShell): `certutil -hashfile D:\Claude\BTP\data_downloads\DIOR\<file> MD5`
+1. On the PC keep the downloaded files **unchanged** (no extracting, no renaming), e.g. in `data_downloads\DIOR\` and `...\DOTA\`.
+2. Write down their MD5 on the PC (PowerShell): `certutil -hashfile data_downloads\DIOR\<file> MD5`
 3. Make the target folders on the DGX: `ssh ashutosh@dgx.iitgoa.ac.in "mkdir -p ~/STAR_IOD_downloads/DIOR ~/STAR_IOD_downloads/DOTA"`
 4. Copy **one file per command** (PowerShell):
 
 ```
-scp D:\Claude\BTP\data_downloads\DIOR\<file1> ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/STAR_IOD_downloads/DIOR/
-scp D:\Claude\BTP\data_downloads\DIOR\<file2> ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/STAR_IOD_downloads/DIOR/
+scp data_downloads\DIOR\<file1> ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/STAR_IOD_downloads/DIOR/
+scp data_downloads\DIOR\<file2> ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/STAR_IOD_downloads/DIOR/
 ```
 
 5. On the DGX (login node):
@@ -250,13 +249,13 @@ The small `*_stats.json` files (pseudo-label thresholds, C1 memory) stay in the 
 On the PC (PowerShell):
 
 ```
-scp ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/BTPYOLOAITODV2_results_<date>.tgz D:\Claude\BTP\BTPYOLOAITODV2\logs\
+scp ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/BTPYOLOAITODV2_results_<date>.tgz BTPYOLOAITODV2\logs\
 ```
 
-**Every log or result brought back for V2 goes into `D:\Claude\BTP\BTPYOLOAITODV2\logs\`** (not the main BTP folder), e.g. a check log:
+**Every log or result brought back for V2 goes into `BTPYOLOAITODV2\logs\`** (not the main BTP folder), e.g. a check log:
 
 ```
-scp ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/BTPYOLOAITODV2/logs/<file>.log D:\Claude\BTP\BTPYOLOAITODV2\logs\
+scp ashutosh@dgx.iitgoa.ac.in:/home/ashutosh/BTPYOLOAITODV2/logs/<file>.log BTPYOLOAITODV2\logs\
 ```
 
 # 9. Troubleshooting

@@ -1,4 +1,5 @@
-"""Draws the box figures for the deck and report from DEMO/figures/dets.json.
+"""Draws the box figures for the deck and report from demo/figures/dets.json
+(images from $BTP_DATA, default demo/live/data, as for the demo server).
 Panels per image: ground truth (class colours) | YOLO-IOD | FULL
 (green = correct, IoU >= 0.5 and same class; red = wrong; dashed amber = missed),
 score >= THR. Also prints per-panel counts used in the captions.
@@ -6,9 +7,10 @@ usage: python3 render_box_figures.py [--stats] [ds file crop_x crop_y crop_size]
 """
 import io, json, os, sys, zipfile
 from PIL import Image, ImageDraw
-B = os.path.expanduser('~/mnt/BTP')
-D = json.load(open(B + '/DEMO/figures/dets.json'))
-OUT = B + '/DEMO/figures'
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, '..', 'figures')
+DATA = os.environ.get('BTP_DATA', os.path.join(HERE, '..', 'live', 'data'))
+D = json.load(open(os.path.join(OUT, 'dets.json')))
 THR = 0.3
 MODELS = {'aitod': ('aitod44_yoloiod_s1', 'aitod44_full_s1'), 'dior': ('dior5x4_yoloiod_s3', 'dior5x4_full_s3')}
 PAL = ['#ff5c6c', '#ffb020', '#ffe45c', '#3ddcff', '#4f8bff', '#c38bff', '#ff7ad9', '#ffffff', '#2fd39a', '#ff8c42',
@@ -19,9 +21,9 @@ GOOD, BAD, MISS = '#3fe08f', '#ff3b3b', '#ffc233'
 
 def img(ds, f):
     if ds == 'aitod':
-        b = zipfile.ZipFile(B + '/datasets/DGX/AITOD/val.zip').read('val/images/' + f)
+        b = zipfile.ZipFile(os.path.join(DATA, 'AITOD', 'val.zip')).read('val/images/' + f)
     else:
-        b = open(B + '/datasets/DGX/DIOR/JPEGImages/' + f, 'rb').read()
+        b = open(os.path.join(DATA, 'DIOR', 'JPEGImages', f), 'rb').read()
     return Image.open(io.BytesIO(b)).convert('RGB')
 
 
